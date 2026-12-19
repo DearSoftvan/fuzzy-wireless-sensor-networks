@@ -1,0 +1,23 @@
+{
+  "configuration": {
+    "nodes": 100,
+    "area": 100.0,
+    "rounds": 5000,
+    "p": 0.05,
+    "seed_start": 42,
+    "runs": 50,
+    "steps": 100,
+    "mobile": true,
+    "seed_stride": 3
+  },
+  "source_sha256": {
+    "experiments/monte_carlo.py": "d845ecdb71f6a3539d7075328ca3f964b742c0bedaefd7216f55467c295afdd8",
+    "simulation/energy_model.py": "17ca8889f22b6f23334d75192294013bc6ffce9303fcb8317ff62c2abc840062",
+    "simulation/leach_simulation.py": "c434145d209810b7928e1970d2c231cf60012fd7a7e995860f875b37214cdcdd",
+    "simulation/fuzzy_leach_simulation.py": "244611a9598629e0bc2f7cd07b32a08dee30f6ffab2e113c8b1ece434d88fa37",
+    "controllers/mobility_controller.py": "635a01b56908fb43ef40ecbdaf2791010531ad6a9f3a70e4e08e9114a4be2d9d",
+    "controllers/sleeping_controller.py": "d41916453c6485ba83510caa3c4198aae06087f3ce724ed0f2f228e234e91163",
+    "controllers/cluster_head_controller.py": "63080bcb860b94e7b06fe23073dc6ea5c0ce00761f060bf24e380e172100fbdd"
+  },
+  "python_version": "3.14.5"
+}

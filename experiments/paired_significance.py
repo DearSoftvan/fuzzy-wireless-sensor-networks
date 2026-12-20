@@ -25,17 +25,22 @@ def holm(p):
         valid.to_numpy() * np.arange(len(valid), 0, -1)))
     return pd.Series(adjusted, index=valid.index).reindex(p.index)
 
-def analyze(data):
+def analyze(data, reference="leach", comparison_modes=None):
     if set(data["mode"]) != set(MODES) or data.duplicated(["mode", "seed"]).any():
         raise ValueError("Expected three modes and unique mode/seed pairs.")
     seeds = set(data.loc[data["mode"] == "leach", "seed"])
     if len(seeds) != 50 or any(set(data.loc[data["mode"] == m, "seed"]) != seeds for m in MODES):
         raise ValueError("Expected 50 matched seeds per mode.")
+    if reference not in MODES: raise ValueError("Unknown reference")
+    if comparison_modes is None:
+        comparison_modes = [m for m in MODES if m != reference]
+    if any(m not in MODES or m == reference for m in comparison_modes):
+        raise ValueError("Invalid comparison mode")
     rows = []
-    for mode in MODES[1:]:
+    for mode in comparison_modes:
         for metric, (scale, unit) in METRICS.items():
             wide = data.pivot(index="seed", columns="mode", values=metric)
-            x = (wide[mode] - wide["leach"]) * scale
+            x = (wide[mode] - wide[reference]) * scale
             if not np.isfinite(x).all():
                 raise ValueError(f"Missing/nonfinite values: {metric}")
             n = len(x)
@@ -56,8 +61,11 @@ if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--input", required=True, type=Path)
     parser.add_argument("--output", required=True, type=Path)
+    parser.add_argument("--sleep-contrast", action="store_true", help="Separate exploratory family: fuzzy_sleep minus fuzzy_leach")
     args = parser.parse_args()
-    result = analyze(pd.read_csv(args.input))
+    result = analyze(pd.read_csv(args.input), "fuzzy_leach" if args.sleep_contrast else "leach", ["fuzzy_sleep"] if args.sleep_contrast else None)
+    if args.sleep_contrast:
+        result.insert(1, "reference", "fuzzy_leach")
     args.output.parent.mkdir(parents=True, exist_ok=True)
     result.to_csv(args.output, index=False)
     print(result.to_string(index=False))

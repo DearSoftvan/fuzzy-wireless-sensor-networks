@@ -17,7 +17,10 @@ import fuzzy_leach_simulation as fuzzy
 MODES = ('leach', 'fuzzy_leach', 'fuzzy_sleep')
 
 def num(q, key, default, lo, hi, integer=False):
-    x = float(q.get(key, [default])[0])
+    try:
+        x = float(str(q.get(key, [default])[0]).strip().replace(',', '.'))
+    except (ValueError, TypeError):
+        raise ValueError(f'{key}: enter a number (decimal point or comma)') from None
     if not math.isfinite(x) or not lo <= x <= hi or (integer and x != int(x)):
         raise ValueError(f'{key} must be between {lo} and {hi}' + (' (integer)' if integer else ''))
     return int(x) if integer else x
@@ -25,10 +28,13 @@ def num(q, key, default, lo, hi, integer=False):
 def laboratory(q):
     e = num(q,'energy',.5,0,1); t = num(q,'throughput',100,0,200)
     v = num(q,'speed',5,1,10); p = num(q,'pause',10,0,20)
-    b = num(q,'battery',256,0,512); st = num(q,'sleeping',37.5,0,50)
-    m = num(q,'mobility',.5,0,1); ts = num(q,'sampling',1,.01,60)
+    ts = num(q,'sampling',1,.01,60)
     integrated = q.get('integrated',['1'])[0]=='1'
-    if integrated: b=512*e
+    if integrated:
+        b, st, m = 512*e, 0., 0.
+    else:
+        b = num(q,'battery',256,0,512); st = num(q,'sleeping',37.5,0,50)
+        m = num(q,'mobility',.5,0,1)
     sr=sleep.sleeping_time(t,b); mr=mob.mobility_factor(v,p)
     if integrated: st,m=sr[0],mr[0]
     cr=ch.cluster_head_score(e,st,m)
@@ -79,7 +85,7 @@ def saved():
 
 HTML=r'''<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Fuzzy Wireless Sensor Networks</title>
 <style>
-:root{color-scheme:light;--ink:#142a3b;--muted:#526577;--line:#d6e0e8;--blue:#086a91;--bg:#f4f7fa}*{box-sizing:border-box}body{margin:0;font:15px/1.55 system-ui,sans-serif;color:var(--ink);background:var(--bg)}header{background:#153547;color:white;padding:25px max(20px,calc((100% - 1180px)/2));}header h1{margin:0;font-size:clamp(22px,4vw,34px)}header p{margin:5px 0;color:#d2e3ec}main{max-width:1180px;margin:auto;padding:20px}nav{display:flex;gap:8px;flex-wrap:wrap;margin-bottom:20px}button{border:1px solid var(--line);border-radius:8px;background:white;color:var(--ink);font:inherit;padding:10px 16px;cursor:pointer}button.primary,nav button.active{background:var(--blue);color:white;border-color:var(--blue)}button:disabled{opacity:.6;cursor:wait}.panel{background:white;border:1px solid var(--line);border-radius:12px;padding:18px;margin-bottom:16px}.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:12px}.inputs{display:grid;grid-template-columns:repeat(auto-fit,minmax(155px,1fr));gap:12px}label{display:flex;flex-direction:column;gap:4px;font-size:13px;font-weight:600}input[type=number],select{padding:8px;border:1px solid #aabac7;border-radius:5px;font:inherit;width:100%}.check{display:flex;flex-direction:row;align-items:center;margin:12px 0}h2,h3{line-height:1.25;margin:0 0 12px}h2{font-size:23px}h3{font-size:18px}.muted,small{color:var(--muted)}.z{font-size:30px;font-weight:700;color:var(--blue);font-variant-numeric:tabular-nums}.tablewrap{overflow:auto}table{border-collapse:collapse;width:100%;font-size:13px}th,td{text-align:left;border-bottom:1px solid var(--line);padding:7px 8px;white-space:nowrap}th{background:#edf3f7}td:last-child{font-variant-numeric:tabular-nums}.status{min-height:24px;color:var(--muted)}.err{color:#a02020}svg{width:100%;height:auto;display:block}details{margin-top:12px}summary{cursor:pointer;font-weight:600}.images img{width:100%;height:auto;border:1px solid var(--line);border-radius:6px}.tag{display:inline-block;background:#e6f0f5;padding:3px 8px;border-radius:6px;margin:2px;font-size:12px}footer{max-width:1180px;margin:auto;padding:0 20px 20px;color:var(--muted)}[hidden]{display:none!important}a{color:var(--blue)}
+:root{color-scheme:light;--ink:#142a3b;--muted:#526577;--line:#d6e0e8;--blue:#086a91;--bg:#f4f7fa}*{box-sizing:border-box}body{margin:0;font:15px/1.55 system-ui,sans-serif;color:var(--ink);background:var(--bg)}header{background:#153547;color:white;padding:25px max(20px,calc((100% - 1180px)/2));}header h1{margin:0;font-size:clamp(22px,4vw,34px)}header p{margin:5px 0;color:#d2e3ec}main{max-width:1180px;margin:auto;padding:20px}nav{display:flex;gap:8px;flex-wrap:wrap;margin-bottom:20px}button{border:1px solid var(--line);border-radius:8px;background:white;color:var(--ink);font:inherit;padding:10px 16px;cursor:pointer}button.primary,nav button.active{background:var(--blue);color:white;border-color:var(--blue)}button:disabled{opacity:.6;cursor:wait}.panel{background:white;border:1px solid var(--line);border-radius:12px;padding:18px;margin-bottom:16px}.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:12px}.inputs{display:grid;grid-template-columns:repeat(auto-fit,minmax(155px,1fr));gap:12px}label{display:flex;flex-direction:column;gap:4px;font-size:13px;font-weight:600}input[type=number],input[type=text],select{padding:8px;border:1px solid #aabac7;border-radius:5px;font:inherit;width:100%}.check{display:flex;flex-direction:row;align-items:center;margin:12px 0}h2,h3{line-height:1.25;margin:0 0 12px}h2{font-size:23px}h3{font-size:18px}.muted,small{color:var(--muted)}.z{font-size:30px;font-weight:700;color:var(--blue);font-variant-numeric:tabular-nums}.tablewrap{overflow:auto}table{border-collapse:collapse;width:100%;font-size:13px}th,td{text-align:left;border-bottom:1px solid var(--line);padding:7px 8px;white-space:nowrap}th{background:#edf3f7}td:last-child{font-variant-numeric:tabular-nums}.status{min-height:24px;color:var(--muted)}.err{color:#a02020}svg{width:100%;height:auto;display:block}details{margin-top:12px}summary{cursor:pointer;font-weight:600}.images img{width:100%;height:auto;border:1px solid var(--line);border-radius:6px}.tag{display:inline-block;background:#e6f0f5;padding:3px 8px;border-radius:6px;margin:2px;font-size:12px}footer{max-width:1180px;margin:auto;padding:0 20px 20px;color:var(--muted)}[hidden]{display:none!important}a{color:var(--blue)}
 </style><header><h1>Fuzzy Wireless Sensor Networks</h1><p>Independent reimplementation · Safvan Öztürk · Mamdani / centroid</p></header><main>
 <nav><button data-tab="lab" class="active">1 · Fuzzy laboratory</button><button data-tab="sim">2 · Network simulation</button><button data-tab="exp">3 · Monte Carlo results</button></nav>
 <section id="lab"><div class="panel"><h2>Fuzzy logic laboratory</h2><p class="muted">Inspect fuzzification, MIN rule firing, MAX aggregation and centroid defuzzification. Integrated mode uses the first two controller outputs in the third.</p><form id="labform"><label class="check"><input type="checkbox" id="integrated" checked> Integrated mode</label><div class="inputs" id="labinputs"></div><p><button class="primary">Calculate Z</button> <button type="button" id="example">Hand-calculation example</button></p></form><div id="labstatus" class="status" role="status"></div></div><div id="labresult"></div></section>
@@ -92,7 +98,7 @@ const esc=x=>String(x??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&
 const fmt=(x,d=4)=>x===null||x===''||x===undefined?'Not observed':Number(x).toLocaleString('en-US',{maximumFractionDigits:d});
 const specs=[['energy','Residual energy (0–1)',.5,0,1,.01],['throughput','Th/WL (%)',100,0,200,1],['speed','Speed (m/s)',5,1,10,.1],['pause','Pause (s)',10,0,20,.1],['sampling','Sampling period (s)',1,.01,60,.01],['battery','Battery (0–512)',256,0,512,'any'],['sleeping','Sleep multiplier',37.5,0,50,'any'],['mobility','Mobility factor',.5,0,1,'any']];
 const sims=[['nodes','Nodes',30,1,100,1],['rounds','Rounds',150,1,500,1],['area','Area side (m)',100,10,500,1],['p','CH ratio',.05,.01,1,.01],['seed','Seed',42,0,1000000,1]];
-function inputs(target,s){$(target).innerHTML=s.map(([k,n,v,l,h,step])=>`<label>${n}<input required type="number" id="${k}" value="${v}" min="${l}" max="${h}" step="${step}"></label>`).join('')}
+function inputs(target,s){$(target).innerHTML=s.map(([k,n,v,l,h,step])=>`<label>${n}<input required ${['nodes','rounds','seed'].includes(k)?`type="number" min="${l}" max="${h}" step="1"`:`type="text" inputmode="decimal" title="${l} to ${h}; use comma or point"`} id="${k}" value="${v}"></label>`).join('')}
 inputs('labinputs',specs);inputs('siminputs',sims);
 function toggle(){for(const k of ['battery','sleeping','mobility'])$(k).disabled=$('integrated').checked;}
 $('integrated').onchange=toggle;toggle();
@@ -105,7 +111,7 @@ $('labform').onsubmit=e=>{e.preventDefault();const q=query(specs);q.set('integra
 $('example').onclick=()=>{$('integrated').checked=false;toggle();for(const [k,v] of Object.entries({energy:.5,throughput:100,speed:7.5,pause:10,battery:125,sleeping:37.5,mobility:.5,sampling:1}))$(k).value=v;$('labform').requestSubmit()};
 function renderSim(d){const ms=modes.map(m=>d.results[m].metrics);const rows=[['FND',...ms.map(m=>fmt(m.FND))],['HND',...ms.map(m=>fmt(m.HND))],['LND',...ms.map(m=>fmt(m.LND))],['Alive',...ms.map(m=>fmt(m.alive))],['Residual J',...ms.map(m=>fmt(m.residual_j))],['Delivered readings',...ms.map(m=>fmt(m.delivered))],['Fixed demand coverage (%)',...ms.map(m=>fmt(m.fixed_horizon_delivery_ratio*100))],['Energy / reading (mJ)',...ms.map(m=>m.joules_per_reading===null?'N/A':fmt(m.joules_per_reading*1000,6))]];$('simresult').innerHTML=`<div class="panel"><h3>Single-seed comparison · ${d.seed}</h3>${table(['Metric',...names],rows)}</div>`+[[1,d.nodes,'Alive nodes'],[2,d.nodes,'Residual energy (J)'],[3,Math.max(1,...ms.map(m=>m.delivered)),'Cumulative delivered readings']].map(([idx,max,title])=>`<div class="panel"><h3>${title}</h3>${graph(modes.map((m,i)=>({n:names[i],c:colors[i],p:d.results[m].curve.map(r=>[r[0],r[idx]])})),d.rounds,max,'Round',title)}</div>`).join('')}
 $('simform').onsubmit=e=>{e.preventDefault();const q=query(sims);q.set('mobile',$('mobile').checked?'1':'0');request('/api/sim?'+q,'simstatus',e.submitter,renderSim)};
-function renderExp(d){const index=Object.fromEntries(d.metrics.map(r=>[r.mode+'|'+r.metric,r]));const metrics=[...new Set(d.metrics.map(r=>r.metric))];$('expresult').innerHTML=`<div class="panel"><h3>${d.runs} runs · 50 paired seeds</h3>${table(['Metric',...names],metrics.map(k=>[({'fixed_horizon_delivery_ratio':'Demand coverage (%)','active_delivery_ratio':'Active delivery (%)','joules_per_reading':'Energy per reading (mJ)','residual_j':'Residual energy (J)','consumed_j':'Consumed energy (J)'})[k]||k,...modes.map(m=>{const r=index[m+'|'+k];return !r||r.mean===''?'Not observed':fmt(r.mean,6)+' ± '+fmt(r.sd,6)})]))}</div><div class="panel"><h3>Paired significance (method − LEACH)</h3>${d.significance.length?table(['Method','Metric','Mean Δ','95% CI','Holm p','Wilcoxon Holm p','Unit'],d.significance.map(r=>[r.mode,r.metric,fmt(r.mean_difference,7),`[${fmt(r.ci95_low,7)}, ${fmt(r.ci95_high,7)}]`,r.p_holm?Number(r.p_holm).toExponential(3):'N/A',r.wilcoxon_p_holm?Number(r.wilcoxon_p_holm).toExponential(3):'N/A',r.unit])):'Significance CSV not available.'}</div><div class="grid images">${d.images.map(n=>`<article class="panel"><h3>${esc(n.replace('.png','').replaceAll('_',' '))}</h3><a href="/plot/${n}" target="_blank" rel="noopener"><img src="/plot/${n}" alt="${esc(n)}" loading="lazy"></a></article>`).join('')}</div>`}
+function renderExp(d){const index=Object.fromEntries(d.metrics.map(r=>[r.mode+'|'+r.metric,r]));const metrics=[...new Set(d.metrics.map(r=>r.metric))];$('expresult').innerHTML=`<div class="panel"><h3>${d.runs} runs · 50 paired seeds</h3>${table(['Metric',...names],metrics.map(k=>[({'fixed_horizon_delivery_ratio':'Demand coverage (%)','active_delivery_ratio':'Active delivery (%)','joules_per_reading':'Energy per reading (mJ)','residual_j':'Residual energy (J)','consumed_j':'Consumed energy (J)'})[k]||k,...modes.map(m=>{const r=index[m+'|'+k];return !r||r.mean===''?'Not observed':fmt(r.mean,6)+' ± '+fmt(r.sd,6)})]))}</div><div class="panel"><h3>Paired significance (method − LEACH)</h3>${d.significance.length?table(['Method','Metric','Mean Δ','95% CI','Holm p','Wilcoxon Holm p','Unit'],d.significance.map(r=>[r.mode,r.metric,fmt(r.mean_difference,7),r.ci95_low===''||r.ci95_high===''?'N/A':`[${fmt(r.ci95_low,7)}, ${fmt(r.ci95_high,7)}]`,r.p_holm?Number(r.p_holm).toExponential(3):'N/A',r.wilcoxon_p_holm?Number(r.wilcoxon_p_holm).toExponential(3):'N/A',r.unit])):'Significance CSV not available.'}</div><div class="grid images">${d.images.map(n=>`<article class="panel"><h3>${esc(n.replace('.png','').replaceAll('_',' '))}</h3><a href="/plot/${n}" target="_blank" rel="noopener"><img src="/plot/${n}" alt="${esc(n)}" loading="lazy"></a></article>`).join('')}</div>`}
 $('reload').onclick=()=>request('/api/results','expstatus',$('reload'),renderExp);
 let loaded=false;document.querySelectorAll('nav button').forEach(b=>b.onclick=()=>{document.querySelectorAll('nav button').forEach(x=>x.classList.toggle('active',x===b));for(const id of ['lab','sim','exp'])$(id).hidden=id!==b.dataset.tab;if(b.dataset.tab==='exp'&&!loaded){loaded=true;$('reload').click()}});$('labform').requestSubmit();
 </script></html>'''
@@ -141,7 +147,14 @@ def self_test():
     try: laboratory({'speed':['0']})
     except ValueError: pass
     else: raise AssertionError('Invalid speed accepted')
-    print('PASS: integrated example, 3 independent hand calculations, 3 simulation energy balances, input validation')
+    localized=laboratory({'integrated':['0'],'speed':['7,5'],'battery':['125'],'energy':['0,5'],'sleeping':['37,5'],'mobility':['0,5']})
+    assert localized == b
+    assert laboratory({'battery':['invalid'],'sleeping':['invalid'],'mobility':['invalid']}) == a
+    for invalid in ('7,5,2','NaN','11'):
+        try: laboratory({'speed':[invalid]})
+        except ValueError: pass
+        else: raise AssertionError('Invalid localized speed accepted')
+    print('PASS: integrated example, 3 independent hand calculations, 3 simulation energy balances, input validation, decimal comma, disabled inputs')
 
 def main():
     parser=argparse.ArgumentParser(description=__doc__); parser.add_argument('--port',type=int,default=8000); parser.add_argument('--test',action='store_true'); args=parser.parse_args()

@@ -1,0 +1,576 @@
+\documentclass[11pt,a4paper]{article}
+\usepackage[T1]{fontenc}
+\usepackage[utf8]{inputenc}
+\usepackage{lmodern}
+\usepackage{amsmath,amssymb}
+\usepackage[margin=19mm,top=19mm,bottom=20mm,headheight=14pt]{geometry}
+\usepackage{graphicx,booktabs,longtable,array,calc,float,caption}
+\usepackage{microtype,xcolor,fancyhdr,titlesec}
+\usepackage[unicode,colorlinks=true,linkcolor=black,citecolor=blue!55!black,urlcolor=blue!55!black]{hyperref}
+\definecolor{navy}{HTML}{173D56}
+\titleformat{\section}{\Large\bfseries\color{navy}}{\thesection.}{0.65em}{}
+\titleformat{\subsection}{\large\bfseries\color{navy}}{\thesubsection}{0.65em}{}
+\titlespacing*{\section}{0pt}{0.5em}{0.5em}
+\titlespacing*{\subsection}{0pt}{0.85em}{0.35em}
+\setlength{\parindent}{0pt}
+\setlength{\parskip}{5pt}
+\setlength{\LTpre}{5pt}\setlength{\LTpost}{5pt}
+\setlength{\tabcolsep}{5pt}\renewcommand{\arraystretch}{1.12}
+\captionsetup{font=small,labelfont=bf,justification=raggedright,singlelinecheck=false,skip=5pt}
+\pagestyle{fancy}\fancyhf{}
+\fancyhead[R]{\small\sffamily\color{navy} FUZZY LOGIC / GRADUATE COURSE PROJECT}
+\fancyfoot[L]{\small Safvan \"OZT\"URK \enspace\textbar\enspace 20 December 2026}
+\fancyfoot[R]{\small\thepage}
+\renewcommand{\headrulewidth}{0.3pt}
+\setlength{\emergencystretch}{2em}
+\hypersetup{pdftitle={Independent Reimplementation and Experimental Evaluation of Fuzzy Logic-Based Cluster Head Selection in Mobile Wireless Sensor Networks},pdfauthor={Safvan ÖZTÜRK}}
+\begin{document}
+{\LARGE\bfseries\color{navy} Independent Reimplementation and Experimental Evaluation of Fuzzy Logic-Based Cluster Head Selection in Mobile Wireless Sensor Networks\par}
+\vspace{3pt}
+{\large\itshape Network lifetime, energy efficiency and data delivery trade-offs\par}
+\vspace{5pt}
+{\normalsize\bfseries Safvan ÖZTÜRK}\quad\textbar\quad Fuzzy Logic Course Project\\
+Sakarya University \quad\textbar\quad 20 December 2026
+\vspace{6pt}
+\section*{Abstract}
+
+Mobile wireless sensor networks (WSNs) require energy-efficient clustering under changing node positions. This project independently reimplements the fuzzy cluster-head selection framework of Zaidi and Bouazzi (2026) \cite{zaidi} using Python. Three Mamdani controllers estimate mobility, a sleep-duration multiplier and cluster-head suitability. Published rules and membership parameters are retained where available; missing specifications are explicitly reconstructed. Classical LEACH, fuzzy-ranked LEACH without scheduling, and fuzzy-ranked LEACH with sleep scheduling are compared across 50 matched seeds each (150 simulations, 100 nodes, 5,000 rounds). The fuzzy-only variant has an earlier mean first-node death (2,032.44 versus 2,057.22 rounds). The sleep variant retains all 100 nodes at the horizon and consumes 19.46 J instead of 100 J, but satisfies only 9.77\% of fixed-horizon reading demand versus 45.04\% for LEACH. Energy per delivered reading falls by about 10.32\%. Thus, survival and energy efficiency do not imply preserved sensing service. The study provides an inspectable, reproducible model rather than an exact replication of the original MATLAB experiments.
+
+Keywords: wireless sensor networks; Mamdani inference; LEACH; cluster-head selection; duty cycling; Monte Carlo; right censoring.
+
+\section{Introduction and research question}\label{introduction-and-research-question}
+
+In a clustered WSN, ordinary nodes forward readings to a cluster head (CH), which receives, aggregates and relays data to a base station (BS). The CH therefore has a higher communication workload. The original LEACH protocol rotates the role probabilistically \cite{leach}. The source article identifies the need to consider residual energy, sleeping time and mobility jointly \cite[§§1--3]{zaidi}. Its contribution is an integrated fuzzy decision framework rather than the invention of these individual concepts.
+
+The source literature review \cite[§§2, 3.3]{zaidi} contrasts centralized location-aware clustering, energy-aware distributed election, fuzzy multi-criteria approaches and learning-based optimization. It argues that centrality can be redundant with mobility and proposes replacing it with a duty-cycle metric. These are the source authors' motivation and synthesis, not independently demonstrated properties of our simulation.
+
+Research question: under a shared radio and mobility model, does fuzzy ranking, with or without sleep scheduling, improve lifetime and energy efficiency without sacrificing delivery? We evaluate these outcomes separately rather than treating lifetime as the sole objective. The report is a course-project study; no real-hardware deployment or article-level Web of Science verification is claimed.
+
+\clearpage
+\section{Model specification and radio energy}\label{model-specification-and-radio-energy}
+
+The source configuration is adopted for node count, initial energy, area, sink position and packet size \cite[§§3, 5.1]{zaidi}. All three protocols share the same radio accounting and external mobility process. The other settings below are independent implementation choices.
+
+\begingroup\small\begin{longtable}[]{@{}
+  >{\raggedright\arraybackslash}p{(\columnwidth - 4\tabcolsep) * \real{0.3053}}
+  >{\raggedright\arraybackslash}p{(\columnwidth - 4\tabcolsep) * \real{0.3593}}
+  >{\raggedright\arraybackslash}p{(\columnwidth - 4\tabcolsep) * \real{0.3353}}@{}}
+\toprule
+\textbf{Parameter} & \textbf{Value} & \textbf{Origin} \\
+\midrule
+\endhead
+\bottomrule
+\endlastfoot
+Nodes / initial energy & 100 / 1 J each & \cite{zaidi} \\
+Area / base station & 100 \ensuremath{\times} 100 m / (50, 50) m & \cite{zaidi} \\
+Packet length & 4,000 bits (500 bytes) & \cite{zaidi} \\
+Electronics \(E_{\mathrm{elec}}\) & 50 nJ/bit & \cite{zaidi} \\
+Free-space \(\varepsilon_{fs}\) & 10 pJ/bit/m\textsuperscript{2} & \cite{zaidi} \\
+Multipath \(\varepsilon_{mp}\) & 0.0013 pJ/bit/m\textsuperscript{4} & \cite{zaidi} \\
+Aggregation \(E_{\mathrm{DA}}\) & 5 nJ/bit/signal & \cite{zaidi} \\
+CH proportion p / horizon & 0.05 / 5,000 rounds & Implementation \\
+Mobility speed / planned pause & U(1, 10) m/s / U(0, 20) s & Ranges \cite{zaidi}; uniform draws: ours \\
+Time step / sampling period & 1 s / 1 s & Implementation \\
+Seeds / repeated runs & 42, 45, \ldots, 189 / 50 per mode & 50 \cite{zaidi}; seed scheme: ours \\
+\end{longtable}\endgroup
+
+\subsection{First-order radio model}\label{first-order-radio-model}
+
+For k bits transmitted over distance d, the radio energy follows the free-space or multipath branch. The crossover is derived by equating both amplifier terms \cite[§5.1; 2]{zaidi}.
+
+\begin{equation} d_0=\sqrt{\frac{\varepsilon_{fs}}{\varepsilon_{mp}}}=87.7058\,\mathrm{m}.\end{equation}
+
+\begin{equation} E_{\mathrm{TX}}(k,d)=\begin{cases}k(E_{\mathrm{elec}}+\varepsilon_{fs}d^2),&d<d_0,\\k(E_{\mathrm{elec}}+\varepsilon_{mp}d^4),&d\ge d_0.\end{cases}\end{equation}
+
+\begin{equation} E_{\mathrm{RX}}(k)=kE_{\mathrm{elec}},\quad E_{\mathrm{agg}}(k,n)=nkE_{\mathrm{DA}},\quad E^\prime=\max(0,E-\mathrm{cost}).\end{equation}
+
+For a 4,000-bit transmission over 20 m: \(E_{\mathrm{TX}}\) = 4,000(\(50\times10^{-9}+10\times10^{-12}\times20^2\)) = 0.000216 J. At 100 m, the multipath branch yields 0.000720 J. For a CH receiving four member packets, aggregating five readings including its own, and sending one packet over 50 m, the total is 0.0008 + 0.0001 + 0.0003 = 0.0012 J. A 1 J CH retains 0.9988 J after this example.
+
+Energy accounting includes only radio TX/RX and aggregation; the sink is not energy constrained. Failed operations consume remaining energy but yield no completed delivery. Perfect aggregation retains source-reading counts even when the transmitted packet count is lower.
+
+\clearpage
+\section{Fuzzy inference architecture}\label{fuzzy-inference-architecture}
+
+The cascade computes a sleep multiplier S from throughput-to-workload ratio and battery level, a mobility factor M from speed and planned pause, then a suitability score Z from normalized energy e, S and M. Residual energy e = \(E/E_0\); the battery input is 512e. The CH output is a ranking score, not a calibrated probability. We use Mamdani inference throughout, following Fig. 7 of \cite{zaidi}, rather than the conflicting Sugeno statement in its text.
+
+\subsection{Membership and defuzzification}\label{membership-and-defuzzification}
+
+For a triangular set (a,b,c), the membership rises linearly from a to b and falls linearly from b to c, with value 1 at b and zero outside {[}a,c{]}. A repeated endpoint defines a shoulder. For a trapezoid (a,b,c,d), the membership is zero outside {[}a,d{]}, rises over {[}a,b{]}, is one on {[}b,c{]}, and falls over {[}c,d{]}.
+
+\begin{equation} \mu_{\mathrm{trap}}(x)=\max\left(0,\min\left(1,\frac{x-a}{b-a},\frac{d-x}{d-c}\right)\right).\end{equation}
+
+For each rule r, \(\alpha_r\) = min of the antecedent memberships. The consequent is clipped at \(\alpha_r\). Rule outputs are aggregated by maximum, and the crisp output is the centroid over its stated universe:
+
+\begin{equation} \mu_{\mathrm{agg}}(z)=\max_r\min(\alpha_r,\mu_{C_r}(z)),\qquad Z=\frac{\int z\,\mu_{\mathrm{agg}}(z)\,\mathrm{d}z}{\int\mu_{\mathrm{agg}}(z)\,\mathrm{d}z}.\end{equation}
+
+The implementation uses composite trapezoidal integration: sum of \(w_i z_i\mu_{\mathrm{agg}}(z_i)\) divided by sum of \(w_i\mu_{\mathrm{agg}}(z_i)\), with endpoint weights 0.5 and other weights 1. The grid spacing cancels. Standalone controllers use 10,000 intervals; network experiments use 100 for computational efficiency.
+
+\subsection{Sleeping time controller (9 rules)}\label{sleeping-time-controller-9-rules}
+
+The membership parameters below are from Table 1 of \cite{zaidi}. Its rule consequents are not enumerated; the independent rule matrix in Section 4.1 is an energy-first heuristic. The source calls the 0--512 scale an 8-bit ADC output, although an unsigned 8-bit code ranges from 0 to 255. We preserve the scale as logical units, not a physical ADC.
+
+\begingroup\small\begin{longtable}[]{@{}
+  >{\raggedright\arraybackslash}p{(\columnwidth - 6\tabcolsep) * \real{0.2635}}
+  >{\raggedright\arraybackslash}p{(\columnwidth - 6\tabcolsep) * \real{0.2455}}
+  >{\raggedright\arraybackslash}p{(\columnwidth - 6\tabcolsep) * \real{0.2455}}
+  >{\raggedright\arraybackslash}p{(\columnwidth - 6\tabcolsep) * \real{0.2455}}@{}}
+\toprule
+\textbf{Input / output (universe)} & \textbf{Low (a,b,c,d)} & \textbf{Medium} & \textbf{High} \\
+\midrule
+\endhead
+\bottomrule
+\endlastfoot
+Th/WL (\%) {[}0,200{]} & \ensuremath{-}80, \ensuremath{-}20, 20, 80 & 20, 80, 120, 180 & 120, 180, 220, 280 \\
+Battery {[}0,512{]} & \ensuremath{-}200, \ensuremath{-}50, 50, 200 & 50, 200, 300, 450 & 300, 450, 550, 700 \\
+Sleep S {[}0,50{]} & \ensuremath{-}20, \ensuremath{-}5, 5, 20 & 5, 20, 30, 45 & 30, 45, 55, 70 \\
+\end{longtable}\endgroup
+
+The network substitutes the previous nonempty round's delivered-to-offered-awake-reading ratio (\ensuremath{\times}100), initially 100\%, for the per-node Th/WL concept in \cite{zaidi}. This proxy never exceeds 100\%; consequently the High Th/WL set is inactive during these experiments. It is still available in standalone controller demonstrations.
+
+\clearpage
+\section{Sleep and mobility rule bases}\label{sleep-and-mobility-rule-bases}
+
+\subsection{Sleep rule matrix (independent design)}\label{sleep-rule-matrix-independent-design}
+
+\begingroup\small\begin{longtable}[]{@{}
+  >{\raggedright\arraybackslash}p{(\columnwidth - 6\tabcolsep) * \real{0.3174}}
+  >{\raggedright\arraybackslash}p{(\columnwidth - 6\tabcolsep) * \real{0.2275}}
+  >{\raggedright\arraybackslash}p{(\columnwidth - 6\tabcolsep) * \real{0.2275}}
+  >{\raggedright\arraybackslash}p{(\columnwidth - 6\tabcolsep) * \real{0.2275}}@{}}
+\toprule
+\textbf{Th/WL \ensuremath{\downarrow} / Battery \ensuremath{\rightarrow}} & \textbf{Low} & \textbf{Medium} & \textbf{High} \\
+\midrule
+\endhead
+\bottomrule
+\endlastfoot
+Low & High & High & Medium \\
+Medium & High & Medium & Low \\
+High & Medium & Low & Low \\
+\end{longtable}\endgroup
+
+Low battery or poor delivery efficiency generally favors longer sleep in this heuristic; this is not a proven optimal policy. Longer sleep may suppress demand rather than restore reliability. Centroid behavior need not be strictly monotone at every input point.
+
+\subsection{Mobility factor controller (9 rules)}\label{mobility-factor-controller-9-rules}
+
+Speed and planned pause use triangular sets reconstructed from Fig. 6 of \cite{zaidi}, not exact tabulated coordinates. The pause plot has inconsistent labels; a linear 0--20 s axis and short/medium/long labels are assumed. The simulation uses assigned leg speed and planned pause, not instantaneous speed or remaining pause.
+
+\begingroup\small\begin{longtable}[]{@{}
+  >{\raggedright\arraybackslash}p{(\columnwidth - 6\tabcolsep) * \real{0.2635}}
+  >{\raggedright\arraybackslash}p{(\columnwidth - 6\tabcolsep) * \real{0.2455}}
+  >{\raggedright\arraybackslash}p{(\columnwidth - 6\tabcolsep) * \real{0.2455}}
+  >{\raggedright\arraybackslash}p{(\columnwidth - 6\tabcolsep) * \real{0.2455}}@{}}
+\toprule
+\textbf{Variable} & \textbf{Low / Short} & \textbf{Medium / Moderate} & \textbf{High / Long} \\
+\midrule
+\endhead
+\bottomrule
+\endlastfoot
+Speed (m/s) & (1,1,5) & (3,5,7) & (5,10,10) \\
+Pause (s) & (0,0,8) & (4,10,16) & (12,20,20) \\
+Mobility M & (0,0,0.5) & (0.25,0.5,0.75) & (0.5,1,1) \\
+\end{longtable}\endgroup
+
+\begingroup\small\begin{longtable}[]{@{}
+  >{\raggedright\arraybackslash}p{(\columnwidth - 6\tabcolsep) * \real{0.3174}}
+  >{\raggedright\arraybackslash}p{(\columnwidth - 6\tabcolsep) * \real{0.2275}}
+  >{\raggedright\arraybackslash}p{(\columnwidth - 6\tabcolsep) * \real{0.2275}}
+  >{\raggedright\arraybackslash}p{(\columnwidth - 6\tabcolsep) * \real{0.2275}}@{}}
+\toprule
+\textbf{Speed \ensuremath{\downarrow} / Pause \ensuremath{\rightarrow}} & \textbf{Short} & \textbf{Medium} & \textbf{Long} \\
+\midrule
+\endhead
+\bottomrule
+\endlastfoot
+Low & Moderate & Low & Low \\
+Medium & Moderate & Moderate & Low \\
+High & High & High & Moderate \\
+\end{longtable}\endgroup
+
+\begin{figure}[H]\centering
+\includegraphics[width=0.96\linewidth]{media/image1.png}
+\caption{Membership functions redrawn from the implementation. Mobility vertices are reconstructed from \cite[Fig. 6]{zaidi}; sleep trapezoids reproduce \cite[Table 1]{zaidi}.}\label{fig:1}
+\end{figure}
+
+\clearpage
+\section{Cluster-head selection controller}\label{cluster-head-selection-controller}
+
+The CH controller combines normalized energy, sleep multiplier and mobility. Energy triangles are read from Fig. 2 of \cite{zaidi}; sleep and mobility sets are reused. The five CH score triangles are independent equally spaced choices, because a complete numerical output specification is not given in the source.
+
+\begingroup\small\begin{longtable}[]{@{}
+  >{\raggedright\arraybackslash}p{(\columnwidth - 2\tabcolsep) * \real{0.2395}}
+  >{\raggedright\arraybackslash}p{(\columnwidth - 2\tabcolsep) * \real{0.7605}}@{}}
+\toprule
+\textbf{Variable} & \textbf{Membership triangles (a,b,c)} \\
+\midrule
+\endhead
+\bottomrule
+\endlastfoot
+Residual energy e & L: (0,0,0.4); M: (0.2,0.5,0.8); H: (0.6,1,1) \\
+CH suitability Z & VL: (0,0,0.25); L: (0,0.25,0.5); M: (0.25,0.5,0.75); H: (0.5,0.75,1); VH: (0.75,1,1) \\
+\end{longtable}\endgroup
+
+The rule matrix below preserves the 27 antecedent/consequent combinations in \cite[Table 3]{zaidi}, compressed into nine rows. VL = very low, L = low, M = medium/moderate, H = high, VH = very high. The CH score is calculated on {[}0,1{]}.
+
+\begingroup\small\begin{longtable}[]{@{}
+  >{\raggedright\arraybackslash}p{(\columnwidth - 8\tabcolsep) * \real{0.1797}}
+  >{\raggedright\arraybackslash}p{(\columnwidth - 8\tabcolsep) * \real{0.1797}}
+  >{\raggedright\arraybackslash}p{(\columnwidth - 8\tabcolsep) * \real{0.2131}}
+  >{\raggedright\arraybackslash}p{(\columnwidth - 8\tabcolsep) * \real{0.2131}}
+  >{\raggedright\arraybackslash}p{(\columnwidth - 8\tabcolsep) * \real{0.2144}}@{}}
+\toprule
+\textbf{Energy} & \textbf{Sleep} & \textbf{Mobility L} & \textbf{Mobility M} & \textbf{Mobility H} \\
+\midrule
+\endhead
+\bottomrule
+\endlastfoot
+L & H & M & L & VL \\
+L & M & L & VL & VL \\
+L & L & VL & VL & VL \\
+M & H & VH & H & M \\
+M & M & H & M & L \\
+M & L & M & L & L \\
+H & H & VH & H & M \\
+H & M & VH & H & M \\
+H & L & H & M & L \\
+\end{longtable}\endgroup
+
+\subsection{Integrated calculation}\label{integrated-calculation}
+
+For e = 0.5, Th/WL = 100\%, speed = 5 m/s and pause = 10 s, the logical battery is 256. The sleep controller has a single fully active Medium output (R5), giving S = 25. The mobility controller has a fully active Moderate output (R5), giving M = 0.5. In the CH controller, energy and sleep are Medium and mobility is Moderate with membership 1. Only R14 fires at \ensuremath{\alpha} = 1; its symmetric Medium output yields Z = 0.5.
+
+This example checks the full call chain as well as individual controller values. The integrated command is shown in the reproducibility section. It is a laboratory example, not a prediction of a network-level outcome or a 50\% chance of election.
+
+\begin{figure}[H]\centering
+\includegraphics[width=0.96\linewidth]{media/image2.png}
+\caption{Residual-energy triangles reconstructed from \cite[Fig. 2]{zaidi} and the independently specified CH output sets.}\label{fig:2}
+\end{figure}
+
+\clearpage
+\section{Hand calculations of the three outputs}\label{hand-calculations-of-the-three-outputs}
+
+The following independent examples validate the centroid computation analytically. The clipped and aggregated sets are plotted in Figure~\ref{fig:3}. All unspecified membership degrees are zero.
+
+\subsection{Mobility: speed = 7.5 m/s, pause = 10 s}\label{mobility-speed-7.5-ms-pause-10-s}
+
+Speed High has \ensuremath{\mu} = (7.5\ensuremath{-}5)/(10\ensuremath{-}5) = 0.5; pause Medium has \ensuremath{\mu} = 1. R8 fires at \ensuremath{\alpha} = min(0.5,1) = 0.5, producing High mobility. The clipped output consists of a rising triangle on {[}0.5,0.75{]} and rectangle on {[}0.75,1{]}.
+
+\[ A_1=0.0625,\quad c_1=\tfrac23;\qquad A_2=0.125,\quad c_2=0.875. \]
+
+\begin{equation} Z=\frac{A_1c_1+A_2c_2}{A_1+A_2}=\frac{29}{36}=0.80555556.\end{equation}
+
+\subsection{Sleep: Th/WL = 100\%, battery = 125}\label{sleep-thwl-100-battery-125}
+
+Th/WL Medium = 1; battery Low = (200\ensuremath{-}125)/150 = 0.5 and Medium = (125\ensuremath{-}50)/150 = 0.5. R4 yields High and R5 Medium, both at \ensuremath{\alpha} = 0.5. MAX aggregation yields a triangle on {[}5,12.5{]} and a plateau on {[}12.5,50{]}.
+
+\[ A_1=1.875,\quad c_1=10;\qquad A_2=18.75,\quad c_2=31.25. \]
+
+\begin{equation} S=\frac{1.875\times10+18.75\times31.25}{20.625}=\frac{645}{22}=29.31818182.\end{equation}
+
+For a 1 s sampling period the crisp duration is 29.31818 s; at 2 s it is 58.63636 s. Discrete scheduling rounds the multiplier upward in the network implementation.
+
+\subsection{CH score: e = 0.5, S = 37.5, M = 0.5}\label{ch-score-e-0.5-s-37.5-m-0.5}
+
+Energy Medium and mobility Moderate both equal 1. Sleep Medium = High = 0.5. R11 (High) and R14 (Medium) fire at 0.5. The aggregated output spans {[}0.25,1{]}, with two triangles and a plateau from 0.375 to 0.875.
+
+\[ A_1=A_3=0.03125,\quad c_1=\tfrac13,\quad c_3=\tfrac{11}{12};\quad A_2=0.25,\quad c_2=0.625. \]
+
+\begin{equation} Z=\frac{0.03125/3+0.25\times0.625+0.03125\times11/12}{0.3125}=0.625.\end{equation}
+
+\begin{figure}[H]\centering
+\includegraphics[width=0.96\linewidth]{media/image3.png}
+\caption{Aggregated fuzzy outputs and analytical centroids (dashed lines), generated from the project's membership functions.}\label{fig:3}
+\end{figure}
+
+\clearpage
+\section{Network simulation and experiment design}\label{network-simulation-and-experiment-design}
+
+\subsection{LEACH and fuzzy ranking}\label{leach-and-fuzzy-ranking}
+
+The LEACH election threshold \cite[Eq. 1; 2]{zaidi} applies only to eligible nodes (not yet selected in the current epoch). Index r starts at 0; the reported round number is r+1. For p = 0.05, the epoch is 20 rounds.
+
+\begin{equation} T(r)=\begin{cases}\dfrac{p}{1-p\left(r\bmod (1/p)\right)},&\text{eligible nodes},\\0,&\text{otherwise}.\end{cases}\end{equation}
+
+For r = 10, T = 0.05/(1\ensuremath{-}0.05\ensuremath{\times}10) = 0.1. A uniform random number below T elects a node. For the fuzzy methods, the same threshold is used to draw the number K of CHs among eligible active nodes; then the K highest suitability scores are selected, with node ID as tie-breaker. This integration is an independent implementation decision, not a published equation. When K = 0, active nodes transmit directly to the BS. Otherwise each member joins the nearest CH.
+
+\subsection{Movement, sleep and communication}\label{movement-sleep-and-communication}
+
+Initial positions are uniform within the square. Random Waypoint movement follows assigned speeds and pauses, advancing one second per round, including sleeping nodes. Mobility affects distances and fuzzy ranking; it does not model radio link breakage. Each live node represents one required reading per round; in the sleep variant only awake nodes communicate. After an awake round at index r, a surviving node (CH or member) next wakes at r + 1 + ceil(S), using its pre-communication sleep estimate. Suppressed readings are not buffered. In the ranking-only variant, S affects suitability but does not suppress readings.
+
+\begingroup\small\begin{longtable}[]{@{}
+  >{\raggedright\arraybackslash}p{(\columnwidth - 4\tabcolsep) * \real{0.2634}}
+  >{\raggedright\arraybackslash}p{(\columnwidth - 4\tabcolsep) * \real{0.4431}}
+  >{\raggedright\arraybackslash}p{(\columnwidth - 4\tabcolsep) * \real{0.2934}}@{}}
+\toprule
+\textbf{Mode} & \textbf{Election} & \textbf{Sleep scheduling} \\
+\midrule
+\endhead
+\bottomrule
+\endlastfoot
+LEACH & Threshold / probabilistic & Off \\
+Fuzzy LEACH & Threshold count + fuzzy rank & Off \\
+Fuzzy + Sleep & Threshold count + fuzzy rank & On \\
+\end{longtable}\endgroup
+
+At each round, the program moves nodes, elects leaders, assigns members, performs TX/RX/aggregation, deducts energy, and records results. A CH unable to complete final transmission delivers no readings from that aggregation. The simulation stops at extinction or the horizon.
+
+\subsection{Matched Monte Carlo design}\label{matched-monte-carlo-design}
+
+Working hypotheses (independent formulation): H1, fuzzy ranking delays node death relative to LEACH; H2, adding sleep improves finite-horizon survival and reduces energy per reading; H3, the combined method preserves fixed-horizon delivery coverage. The paired statistical tests evaluate differences rather than assuming these directional claims are true.
+
+Each of 50 seed values produces one run per protocol. Independent RNG streams use seed for deployment, seed+1 for election and seed+2 for mobility; a stride of three avoids reusing those seed values between replicates. The same deployment and exogenous trajectory are shared within a seed; election draws can diverge because eligibility differs. This is a matched design, not a guarantee of identical CH counts throughout.
+
+The original article uses 50 repetitions \cite[§5.1]{zaidi}. Our evidence comprises 150 simulations and 317 locally passed automated checks (41 mobility, 62 sleep, 163 CH, 16 energy, 16 LEACH, 11 fuzzy network, 8 Monte Carlo). The web UI acceptance checks are additional and are not included in 317.
+
+\clearpage
+\section{Evaluation metrics and results}\label{evaluation-metrics-and-results}
+
+FND, HND and LND denote the first round with at least one, half, or all nodes dead. A missing death event at H = 5,000 is right-censored. Restricted time is min(event time, H); censoring is not an observed death at H. Delivery counts distinguish source readings from aggregated BS packets. For the common demand D = N\ensuremath{\times}H = 500,000, coverage = delivered/D. Active delivery = delivered/awake offered. Radio energy per delivered reading = consumed J/delivered; reported in mJ.
+
+\begingroup\small\begin{longtable}[]{@{}
+  >{\raggedright\arraybackslash}p{(\columnwidth - 6\tabcolsep) * \real{0.2455}}
+  >{\raggedright\arraybackslash}p{(\columnwidth - 6\tabcolsep) * \real{0.2515}}
+  >{\raggedright\arraybackslash}p{(\columnwidth - 6\tabcolsep) * \real{0.2515}}
+  >{\raggedright\arraybackslash}p{(\columnwidth - 6\tabcolsep) * \real{0.2515}}@{}}
+\toprule
+\textbf{Metric (mean \ensuremath{\pm} SD)} & \textbf{LEACH} & \textbf{Fuzzy LEACH} & \textbf{Fuzzy + Sleep} \\
+\midrule
+\endhead
+\bottomrule
+\endlastfoot
+FND (rounds) & 2,057.22 \ensuremath{\pm} 31.01 & 2,032.44 \ensuremath{\pm} 32.26 & Not observed \\
+HND (rounds) & 2,262.44 \ensuremath{\pm} 7.25 & 2,260.10 \ensuremath{\pm} 7.15 & Not observed \\
+LND (rounds) & 2,502.26 \ensuremath{\pm} 46.60 & 2,480.08 \ensuremath{\pm} 49.61 & Not observed \\
+Alive at H & 0 \ensuremath{\pm} 0 & 0 \ensuremath{\pm} 0 & 100 \ensuremath{\pm} 0 \\
+Residual (J) & 0.000 \ensuremath{\pm} 0.000 & 0.000 \ensuremath{\pm} 0.000 & 80.539 \ensuremath{\pm} 0.039 \\
+Consumed (J) & 100.000 \ensuremath{\pm} 0.000 & 100.000 \ensuremath{\pm} 0.000 & 19.461 \ensuremath{\pm} 0.039 \\
+Delivered readings & 225,189.6 \ensuremath{\pm} 360.2 & 224,851.3 \ensuremath{\pm} 362.0 & 48,867.9 \ensuremath{\pm} 51.7 \\
+Coverage (\%) & 45.038 \ensuremath{\pm} 0.072 & 44.970 \ensuremath{\pm} 0.072 & 9.774 \ensuremath{\pm} 0.010 \\
+Active delivery (\%) & 99.496 \ensuremath{\pm} 0.075 & 99.485 \ensuremath{\pm} 0.072 & 100.000 \ensuremath{\pm} 0.000 \\
+Energy/reading (mJ) & 0.444071 \ensuremath{\pm} 0.000710 & 0.444739 \ensuremath{\pm} 0.000716 & 0.398241 \ensuremath{\pm} 0.001082 \\
+\end{longtable}\endgroup
+
+Statistics from the uploaded per\_run.csv and report\_metrics.csv (50 runs per mode). All three death events are censored in all 50 sleep runs; restricted values are 5,000 \ensuremath{\pm} 0, not measured lifetimes.
+
+\begin{figure}[H]\centering
+\includegraphics[width=0.96\linewidth]{media/image4.png}
+\caption{Mean restricted event times \ensuremath{\pm} sample SD (50 matched seeds). Hatched bars indicate the observation horizon; all sleep-mode nodes survived it.}\label{fig:4}
+\end{figure}
+
+Fuzzy ranking alone decreases mean FND by 24.78 rounds. The sleep mode yields a strong survival advantage within the finite horizon, but its lifetime beyond that horizon is unknown.
+
+\clearpage
+\section{Energy--delivery trade-off}\label{energydelivery-trade-off}
+
+\begin{figure}[H]\centering
+\includegraphics[width=0.96\linewidth]{media/image5.png}
+\caption{Mean radio energy, fixed-horizon demand coverage and energy per delivered source reading (50 seeds; sample SD). L = LEACH, F = fuzzy ranking, FS = fuzzy ranking + sleep.}\label{fig:5}
+\end{figure}
+
+Compared with LEACH, the sleep variant consumes 80.54\% less radio energy and 10.32\% less energy per delivered reading. Its total delivered readings, however, fall by 78.30\%. The active delivery ratio is 100\% in the ideal-link sleep simulation, but the fixed-horizon demand coverage is only 9.774\%. Across 50 runs, mean delivered readings are 48,867.92 versus 225,189.60 for LEACH.
+
+\begin{figure}[H]\centering
+\includegraphics[width=0.96\linewidth]{media/image6.png}
+\caption{Illustrative trajectories for seed 42 only, using the saved per-round CSVs. Extinct networks remain at zero alive nodes and zero residual energy. These curves are not 50-run averages.}\label{fig:6}
+\end{figure}
+
+Figure~\ref{fig:6} illustrates why a single seed must not be generalized. For seed 42, fuzzy ranking delayed FND (2,071 vs 1,993), whereas the 50-run mean FND was earlier. The network with sleep preserves substantial energy but intentionally skips sensing opportunities. Consequently, a fair evaluation must report service coverage alongside lifetime. A fixed-rate or equal-delivery comparison would be an additional useful experiment.
+
+\clearpage
+\section{Paired statistical inference}\label{paired-statistical-inference}
+
+Matched seeds provide 50 differences \(d_i\) for each contrast. We use a two-sided paired t-test (\(H_0\): mean difference = 0), \(t=\bar d/(s_d/\sqrt{50})\), with unadjusted 95\% t confidence intervals, and a Wilcoxon signed-rank sensitivity test. Holm correction controls the family-wise error rate at 0.05 over the 13 testable baseline contrasts; zero-variance energy differences for fuzzy-only versus LEACH are not testable. The seven direct sleep contrasts form a separate exploratory correction family. These tests are post hoc; they do not establish external validity.
+
+\subsection{Fuzzy ranking minus LEACH}\label{fuzzy-ranking-minus-leach}
+
+\begingroup\small\begin{longtable}[]{@{}
+  >{\raggedright\arraybackslash}p{(\columnwidth - 6\tabcolsep) * \real{0.3054}}
+  >{\raggedright\arraybackslash}p{(\columnwidth - 6\tabcolsep) * \real{0.1797}}
+  >{\raggedright\arraybackslash}p{(\columnwidth - 6\tabcolsep) * \real{0.3294}}
+  >{\raggedright\arraybackslash}p{(\columnwidth - 6\tabcolsep) * \real{0.1856}}@{}}
+\toprule
+\textbf{Metric} & \textbf{Mean difference} & \textbf{95\% CI} & \textbf{Holm p (t)} \\
+\midrule
+\endhead
+\bottomrule
+\endlastfoot
+Restricted FND (r) & -24.780 & {[}-36.562, -12.998{]} & 0.000412 \\
+Restricted HND (r) & -2.340 & {[}-4.464, -0.216{]} & 0.0946 \\
+Restricted LND (r) & -22.180 & {[}-42.582, -1.778{]} & 0.0946 \\
+Coverage (pp) & -0.068 & {[}-0.084, -0.051{]} & 8.17e-10 \\
+Energy/reading (mJ) & 0.000668 & {[}0.000502, 0.000834{]} & 8.17e-10 \\
+Consumed (J) & 0.000 & N/A & N/A \\
+Active delivery (pp) & -0.011 & {[}-0.041, 0.018{]} & 0.45 \\
+\end{longtable}\endgroup
+
+FND, coverage and energy/reading differ after Holm correction; the differences are adverse for fuzzy-only ranking. HND and LND are not significant under the adjusted t-test (p\ensuremath{\approx}0.0946), but are under adjusted Wilcoxon (p\ensuremath{\approx}0.0325 and 0.0228). Active delivery does not significantly differ. The unadjusted confidence intervals and adjusted p values have different multiplicity treatment.
+
+\subsection{Sleep variant minus LEACH}\label{sleep-variant-minus-leach}
+
+\begingroup\small\begin{longtable}[]{@{}
+  >{\raggedright\arraybackslash}p{(\columnwidth - 6\tabcolsep) * \real{0.3054}}
+  >{\raggedright\arraybackslash}p{(\columnwidth - 6\tabcolsep) * \real{0.1797}}
+  >{\raggedright\arraybackslash}p{(\columnwidth - 6\tabcolsep) * \real{0.3294}}
+  >{\raggedright\arraybackslash}p{(\columnwidth - 6\tabcolsep) * \real{0.1856}}@{}}
+\toprule
+\textbf{Metric} & \textbf{Mean difference} & \textbf{95\% CI} & \textbf{Holm p (t)} \\
+\midrule
+\endhead
+\bottomrule
+\endlastfoot
+Restricted FND (r) & 2942.780 & {[}2933.967, 2951.593{]} & 8.98e-98 \\
+Restricted HND (r) & 2737.560 & {[}2735.498, 2739.622{]} & 4.15e-127 \\
+Restricted LND (r) & 2497.740 & {[}2484.495, 2510.985{]} & 1.16e-85 \\
+Coverage (pp) & -35.264 & {[}-35.285, -35.244{]} & 2.07e-132 \\
+Energy/reading (mJ) & -0.045831 & {[}-0.046198, -0.045463{]} & 6.39e-77 \\
+Consumed (J) & -80.539 & {[}-80.550, -80.528{]} & 2.3e-163 \\
+Active delivery (pp) & 0.504 & {[}0.482, 0.525{]} & 6.24e-42 \\
+\end{longtable}\endgroup
+
+Results from paired\_significance\_results.csv. pp = percentage points, r = rounds. All seven sleep-vs-LEACH contrasts are significant under both adjusted tests. Restricted time differences are finite-horizon differences, not estimates of true death times.
+
+\clearpage
+\section{Direct sleep contrast and source comparison}\label{direct-sleep-contrast-and-source-comparison}
+
+\subsection{Fuzzy + Sleep minus Fuzzy LEACH}\label{fuzzy-sleep-minus-fuzzy-leach}
+
+\begingroup\small\begin{longtable}[]{@{}
+  >{\raggedright\arraybackslash}p{(\columnwidth - 6\tabcolsep) * \real{0.3054}}
+  >{\raggedright\arraybackslash}p{(\columnwidth - 6\tabcolsep) * \real{0.1797}}
+  >{\raggedright\arraybackslash}p{(\columnwidth - 6\tabcolsep) * \real{0.3294}}
+  >{\raggedright\arraybackslash}p{(\columnwidth - 6\tabcolsep) * \real{0.1856}}@{}}
+\toprule
+\textbf{Metric} & \textbf{Mean difference} & \textbf{95\% CI} & \textbf{Holm p (t)} \\
+\midrule
+\endhead
+\bottomrule
+\endlastfoot
+Restricted FND (r) & 2967.560 & {[}2958.393, 2976.727{]} & 1.64e-97 \\
+Restricted HND (r) & 2739.900 & {[}2737.867, 2741.933{]} & 9.23e-128 \\
+Restricted LND (r) & 2519.920 & {[}2505.822, 2534.018{]} & 5.32e-85 \\
+Coverage (pp) & -35.197 & {[}-35.218, -35.176{]} & 1.85e-132 \\
+Energy/reading (mJ) & -0.046499 & {[}-0.046874, -0.046123{]} & 2.28e-77 \\
+Consumed (J) & -80.539 & {[}-80.550, -80.528{]} & 1.24e-163 \\
+Active delivery (pp) & 0.515 & {[}0.494, 0.535{]} & 8.06e-44 \\
+\end{longtable}\endgroup
+
+All seven direct contrasts are significant under both adjusted tests (p \textless{} 0.001). Adding the sleep policy to the fuzzy implementation therefore changes the measured outcomes strongly under the simulated conditions. However, no LEACH-with-sleep comparator was run. Without that fourth condition, a special interaction or synergy between fuzzy ranking and sleep scheduling cannot be established.
+
+\subsection{Comparison with the source article}\label{comparison-with-the-source-article}
+
+\begingroup\small\begin{longtable}[]{@{}
+  >{\raggedright\arraybackslash}p{(\columnwidth - 6\tabcolsep) * \real{0.2095}}
+  >{\raggedright\arraybackslash}p{(\columnwidth - 6\tabcolsep) * \real{0.2575}}
+  >{\raggedright\arraybackslash}p{(\columnwidth - 6\tabcolsep) * \real{0.2575}}
+  >{\raggedright\arraybackslash}p{(\columnwidth - 6\tabcolsep) * \real{0.2755}}@{}}
+\toprule
+\textbf{Metric} & \textbf{Source proposed \cite{zaidi}} & \textbf{Our Fuzzy LEACH} & \textbf{Our Fuzzy + Sleep} \\
+\midrule
+\endhead
+\bottomrule
+\endlastfoot
+FND (rounds) & \ensuremath{\approx}2,520 & 2,032.44 & Not observed by 5,000 \\
+HND (rounds) & \ensuremath{\approx}4,200 & 2,260.10 & Not observed by 5,000 \\
+LND (rounds) & \ensuremath{\approx}4,500 & 2,480.08 & Not observed by 5,000 \\
+Platform & MATLAB & Python & Python \\
+Runs & 50 & 50 & 50 \\
+\end{longtable}\endgroup
+
+Source §5.3 (p. 14) gives the approximate lifetime values above; its reference LEACH FND is approximately 2,000, compared with our mean 2,057.22. The reference curve comes from another study, so this similarity is not proof of replication. Source §5.2 (p. 12, Figs. 9--10) describes fewer than 50 dead nodes at round 5,000, which is difficult to reconcile with its LND near 4,500 and narrow stated dispersion if these describe the same runs. The original data are not shared (Data Availability Statement, p. 16). We report the discrepancy without inventing a reconciliation or treating these approximate values as experimental targets.
+
+\clearpage
+\section{Model audit and limitations}\label{model-audit-and-limitations}
+
+\begingroup\small\begin{longtable}[]{@{}
+  >{\raggedright\arraybackslash}p{(\columnwidth - 2\tabcolsep) * \real{0.2994}}
+  >{\raggedright\arraybackslash}p{(\columnwidth - 2\tabcolsep) * \real{0.7006}}@{}}
+\toprule
+\textbf{Issue} & \textbf{Decision and consequence} \\
+\midrule
+\endhead
+\bottomrule
+\endlastfoot
+Mamdani vs. Sugeno in source & Use Mamdani/centroid, consistent with Fig. 7. Do not claim exact inference equivalence. \\
+Incomplete source parameters & Sleep consequents and CH output triangles are reconstructed; mobility/energy vertices are read from figures. \\
+Battery and Th/WL & Logical 0--512 scale; network-wide previous active-round proxy. High ratio set unreachable in simulation. \\
+Election and sleep policy & Ranking, epoch rotation, pre-round sleep estimate and ceiling are independent choices. \\
+Radio and mobility idealization & No explicit link failure, re-clustering control cost, sensing, idle, sleep or motion energy. No buffering; perfect aggregation. \\
+Experimental scope & Single area and homogeneous initial energy; no independent sleep-only comparator or hardware test. \\
+Multiplicity and censoring & Exploratory paired inference; unadjusted CIs; censored lifetimes reported separately. \\
+\end{longtable}\endgroup
+
+\subsection{Numerical sensitivity}\label{numerical-sensitivity}
+
+The simulation uses a 100-interval centroid. Upward rounding can magnify small integration errors: at e = 0.05 and Th/WL = 100, the analytic sleep multiplier is 43, but the 100-interval estimate is 43.0033333, leading to 44 skipped rounds. Even the 10,000-interval estimate is slightly above 43. Thus the discrete schedule is defined by our numerical model, not by an exact analytic ceiling.
+
+\begingroup\small\begin{longtable}[]{@{}
+  >{\raggedright\arraybackslash}p{(\columnwidth - 4\tabcolsep) * \real{0.4011}}
+  >{\raggedright\arraybackslash}p{(\columnwidth - 4\tabcolsep) * \real{0.2994}}
+  >{\raggedright\arraybackslash}p{(\columnwidth - 4\tabcolsep) * \real{0.2994}}@{}}
+\toprule
+\textbf{Seed 42 sleep run} & \textbf{100 intervals} & \textbf{200 intervals} \\
+\midrule
+\endhead
+\bottomrule
+\endlastfoot
+Delivered readings & 48,889 & 48,853 \\
+Residual energy (J) & 80.524461 & 80.545144 \\
+Alive at 5,000 & 100 & 100 \\
+\end{longtable}\endgroup
+
+The single-seed sensitivity check preserves the broad conclusion but does not prove convergence across all seeds. Existing results are retained as the 100-interval experiment. A change to exact centroid or scheduling must be versioned and followed by rerunning affected experiments. The audit patch fixes interface validation and extends the analysis; it does not change the original simulation code.
+
+\subsection{Conclusion}\label{conclusion}
+
+Under the declared model, H1 is not supported: fuzzy ranking alone does not improve early stability or energy efficiency. H2 is supported within the finite horizon: sleep scheduling improves survival and reduces energy per delivered reading. H3 is not supported: service coverage is substantially reduced. The source's general lifetime objective is partially supported by the reconstructed model, but preservation of sensing service and mobility-induced link stability are not demonstrated. Future work should compare equal-workload duty cycles, add a sleep-only LEACH control, model actual radio and control overhead, and test exact integration and real devices.
+
+\clearpage
+\section{Reproducibility and references}\label{reproducibility-and-references}
+
+Repository: \url{https://github.com/DearSoftvan/fuzzy-wireless-sensor-networks}. The project uses Python 3, standard-library simulation code, Matplotlib for plotting, and pandas/SciPy for paired inference. The report relies on delivered source files and uploaded CSVs; the remote repository revision was not independently inspected for this report.
+
+\begingroup\small\begin{longtable}[]{@{}
+  >{\raggedright\arraybackslash}p{(\columnwidth - 2\tabcolsep) * \real{0.2694}}
+  >{\raggedright\arraybackslash}p{(\columnwidth - 2\tabcolsep) * \real{0.7306}}@{}}
+\toprule
+\textbf{Component} & \textbf{Path} \\
+\midrule
+\endhead
+\bottomrule
+\endlastfoot
+Three fuzzy controllers & controllers/mobility\_controller.py; sleeping\_controller.py; cluster\_head\_controller.py \\
+Radio and network & simulation/energy\_model.py; leach\_simulation.py; fuzzy\_leach\_simulation.py \\
+Experiment and inference & experiments/monte\_carlo.py; analyze\_results.py; paired\_significance.py \\
+Web laboratory / audit & app.py; documents/model\_audit.md (audit patch) \\
+Evidence & results/monte\_carlo/per\_run.csv; analysis/report\_metrics.csv; analysis/paired\_significance\_results.csv; analysis/sleep\_contrast\_results.csv \\
+\end{longtable}\endgroup
+
+\subsection{Run from the project root}\label{run-from-the-project-root}
+
+\begin{verbatim}
+python3 -m pip install -r requirements.txt
+python3 controllers/cluster_head_controller.py --integrated \
+--energy 0.5 --throughput 100 --speed 5 --pause 10
+python3 experiments/monte_carlo.py --nodes 100 --area 100 \
+--rounds 5000 --p 0.05 --seed-start 42 --seed-stride 3 \
+--runs 50 --steps 100 --workers 4 --output results/monte_carlo
+python3 experiments/analyze_results.py --input results/monte_carlo
+python3 experiments/paired_significance.py \
+--input results/monte_carlo/per_run.csv \
+--output results/monte_carlo/analysis/paired_significance_results.csv
+python3 experiments/paired_significance.py --sleep-contrast \
+--input results/monte_carlo/per_run.csv \
+--output results/monte_carlo/analysis/sleep_contrast_results.csv
+python3 app.py --test
+python3 app.py # open http://127.0.0.1:8000
+\end{verbatim}
+
+The -\/-sleep-contrast option requires the audit-patched script. The Monte Carlo manager supports resume with matching manifest/source hashes. Run each controller, energy model, LEACH, fuzzy LEACH and Monte Carlo script with -\/-test for the corresponding checks.
+
+\begin{thebibliography}{9}
+\bibitem{zaidi} M. M. Zaidi and I. R. Bouazzi, ``An Efficient Fuzzy Logic Controller for Enhancing the Lifetime of Mobile WSNs Through Smart Cluster Head Selection Using Sleeping Time and Mobility Factor,'' \textit{International Journal of Distributed Sensor Networks}, vol. 2026, Article 9944557, 2026. \href{https://doi.org/10.1155/dsn/9944557}{doi: 10.1155/dsn/9944557}.
+\bibitem{leach} W. B. Heinzelman, A. P. Chandrakasan, and H. Balakrishnan, ``An Application-Specific Protocol Architecture for Wireless Microsensor Networks,'' \textit{IEEE Transactions on Wireless Communications}, vol. 1, no. 4, pp. 660--670, 2002. \href{https://doi.org/10.1109/TWC.2002.804190}{doi: 10.1109/TWC.2002.804190}. Bibliographic details from \cite{zaidi}, ref. 11.
+\end{thebibliography}
+
+Evidence note: Article-level Web of Science Core Collection accession number remains unverified due to library login access. The report does not assert article-level indexing. The student's simulation data are the basis of all project-specific numerical results.
+
+\end{document}

@@ -11,6 +11,43 @@ from pathlib import Path
 MODES = ('leach', 'fuzzy_leach', 'fuzzy_sleep')
 LABELS = dict(zip(MODES, ('LEACH', 'Fuzzy LEACH', 'Fuzzy LEACH + Sleep')))
 EVENTS = ('FND', 'HND', 'LND')
+COLORS = dict(zip(MODES, ('#33414A', '#087E83', '#A45B1B')))
+STYLES = dict(zip(MODES, ('-', '--', ':')))
+
+
+def chart_legend(ax, labels=None, with_lines=True):
+    from matplotlib.patches import Patch
+    from matplotlib.lines import Line2D
+    from matplotlib.legend_handler import HandlerTuple
+    handles = [(Patch(facecolor=COLORS[m], edgecolor='#33414A'),
+                Line2D([0], [0], color=COLORS[m], linestyle=STYLES[m], linewidth=2.5))
+               if with_lines else Patch(facecolor=COLORS[m], edgecolor='#33414A') for m in MODES]
+    legend = ax.legend(handles, labels or [LABELS[m] for m in MODES],
+                       handler_map={tuple: HandlerTuple(ndivide=None)}, loc='lower left',
+                       bbox_to_anchor=(0, 1.02), ncol=3, fontsize=8, frameon=False,
+                       borderaxespad=0, handlelength=2.5, columnspacing=1.0)
+    for m, label in zip(MODES, legend.get_texts()):
+        label.set_color(COLORS[m]); label.set_weight('bold')
+
+
+def label_endpoints(ax, endpoints, format_value):
+    # Separate label positions in axes space; preserve actual data coordinates.
+    lo, hi = ax.get_ylim()
+    entries = sorted(((m, x, y, (y-lo)/(hi-lo)) for m, x, y in endpoints), key=lambda v:v[3])
+    positions = []
+    for _, _, _, y in entries:
+        positions.append(max(.05, y, positions[-1]+.13 if positions else .05))
+    if positions and positions[-1] > .95:
+        positions[-1] = .95
+        for i in range(len(positions)-2, -1, -1):
+            positions[i] = min(positions[i], positions[i+1]-.13)
+    for (m,x,y,_), pos in zip(entries, positions):
+        ax.annotate(format_value(y), xy=(x,y), xycoords='data', xytext=(1.055,pos),
+                    textcoords='axes fraction', color=COLORS[m], fontsize=9,
+                    fontweight='bold', va='center', ha='left', annotation_clip=False,
+                    arrowprops=dict(arrowstyle='->', color=COLORS[m], lw=1.1,
+                                    connectionstyle='angle3,angleA=0,angleB=90'))
+
 
 
 def read_csv(path):
@@ -89,27 +126,37 @@ def analyze(config, records, curves, out):
     write_csv(out/'paired_report.csv',deltas)
     specs=[('alive','Alive nodes','alive_nodes',nodes),('residual_j','Residual energy (J)','residual_energy',nodes),('cumulative_delivered','Cumulative delivered readings','cumulative_delivery',nodes*horizon)]
     for key,ylabel,name,upper in specs:
-        fig,ax=plt.subplots(figsize=(8,4.7),layout='constrained')
+        fig,ax=plt.subplots(figsize=(9,5),layout='constrained')
+        endpoints=[]
         for m in MODES:
             rr=curves[m]; x=[int(r['round']) for r in rr]; y=[float(r[key+'_mean']) for r in rr]; sd=[float(r[key+'_sd']) for r in rr]
-            line,=ax.plot(x,y,label=LABELS[m],linewidth=1.8)
+            line,=ax.plot(x,y,label=LABELS[m],color=COLORS[m],linestyle=STYLES[m],linewidth=3.3 if m=='leach' else 2.3)
+            endpoints.append((m,x[-1],y[-1]))
             ax.fill_between(x,[max(0,a-b) for a,b in zip(y,sd)],[min(upper,a+b) for a,b in zip(y,sd)],alpha=.12,color=line.get_color())
-        ax.set(xlabel='Round',ylabel=ylabel,xlim=(0,horizon)); ax.grid(alpha=.2); ax.legend(); ax.set_title(f'Mean ± 1 SD | {n} runs per method')
+        ax.set(xlabel='Round',ylabel=ylabel,xlim=(0,horizon)); ax.grid(alpha=.2); chart_legend(ax); fig.suptitle(f'Mean ± 1 SD | {n} runs per method',fontweight='bold')
+        label_endpoints(ax,endpoints,lambda y:f'{y:,.2f}')
         fig.savefig(out/f'{name}.png',dpi=220); plt.close(fig)
     # Actual observed event proportions, not imputed death times.
     for e in EVENTS:
-        fig,ax=plt.subplots(figsize=(8,4.7),layout='constrained')
+        fig,ax=plt.subplots(figsize=(9,5),layout='constrained')
+        endpoints=[]; event_labels=[]
         for m in MODES:
             times=sorted(int(r[e]) for r in groups[m] if r[e]); unique=sorted(set(times)); x=[0]+unique+[horizon]; y=[0]+[sum(t<=v for t in times)/n for v in unique]+[len(times)/n]
-            ax.step(x,y,where='post',label=f'{LABELS[m]} ({len(times)}/{n} observed)')
-        ax.set(xlabel='Round',ylabel='Fraction of runs reaching event',xlim=(0,horizon),ylim=(0,1.04),title=f'{e}: cumulative observed event fraction')
-        ax.grid(alpha=.2); ax.legend(); fig.savefig(out/f'{e.lower()}_events.png',dpi=220); plt.close(fig)
+            ax.step(x,y,where='post',color=COLORS[m],linestyle=STYLES[m],linewidth=3.3 if m=='leach' else 2.3)
+            endpoints.append((m,x[-1],y[-1])); event_labels.append(f'{LABELS[m]} ({len(times)}/{n})')
+        ax.set(xlabel='Round',ylabel='Fraction of runs reaching event',xlim=(0,horizon),ylim=(0,1.04))
+        fig.suptitle(f'{e}: cumulative observed event fraction',fontweight='bold'); ax.grid(alpha=.2); chart_legend(ax,event_labels); label_endpoints(ax,endpoints,lambda y:f'{y:.0%}'); fig.savefig(out/f'{e.lower()}_events.png',dpi=220); plt.close(fig)
     for key,name in [('fixed_horizon_delivery_ratio','demand_coverage'),('joules_per_reading','energy_per_reading')]:
-        fig,ax=plt.subplots(figsize=(8,4.7),layout='constrained')
+        fig,ax=plt.subplots(figsize=(9,5),layout='constrained')
         rr=[next(r for r in rows if r['mode']==m and r['metric']==key) for m in MODES]
         # Missing energy-per-reading is undefined, never converted to zero.
         xs=[i for i,r in enumerate(rr) if r['mean']!='']; yy=[rr[i]['mean'] for i in xs]; errors=[rr[i]['sd'] if rr[i]['sd']!='' else 0 for i in xs]
-        ax.bar(xs,yy,yerr=errors,capsize=5); ax.set_xticks(range(3),[LABELS[m] for m in MODES]); ax.set_ylabel(metrics[key]); ax.set_title(f'Mean ± 1 SD | {n} runs per method'); ax.grid(axis='y',alpha=.2)
+        ax.bar(xs,yy,yerr=errors,capsize=5,color=[COLORS[MODES[i]] for i in xs],edgecolor='#33414A',width=.55)
+        ax.set_xticks(range(3),[LABELS[m] for m in MODES]); ax.set_ylabel(metrics[key]); fig.suptitle(f'Mean ± 1 SD | {n} runs per method',fontweight='bold'); ax.grid(axis='y',alpha=.2)
+        chart_legend(ax,with_lines=False)
+        for i,v,err in zip(xs,yy,errors):
+            ax.annotate(f'{v:.4f}' if key=='joules_per_reading' else f'{v:.2f}%',(i,v+err),xytext=(0,7),textcoords='offset points',ha='center',color=COLORS[MODES[i]],fontweight='bold')
+        if yy: ax.set_ylim(0,max(v+err for v,err in zip(yy,errors))*1.17 or 1)
         fig.savefig(out/f'{name}.png',dpi=220); plt.close(fig)
     def fmt(r):
         if r['mean']=='': return 'Not observed' if r['metric'] in EVENTS else 'Undefined'

@@ -1,0 +1,347 @@
+\documentclass[aspectratio=169,10pt]{beamer}
+\usepackage[T1]{fontenc}
+\usepackage[utf8]{inputenc}
+\usepackage{lmodern,amsmath,booktabs,array,tikz}
+\usetikzlibrary{arrows.meta,positioning}
+\definecolor{navy}{HTML}{16354B}
+\definecolor{teal}{HTML}{087E83}
+\definecolor{muted}{HTML}{536673}
+\definecolor{light}{HTML}{EAF3F3}
+\definecolor{slate}{HTML}{33414A}
+\definecolor{gold}{HTML}{B16C2B}
+\setbeamercolor{normal text}{fg=navy,bg=white}
+\setbeamercolor{frametitle}{fg=navy,bg=white}
+\setbeamercolor{structure}{fg=teal}
+\setbeamercolor{footline}{fg=muted,bg=white}
+\setbeamerfont{frametitle}{size=\Large,series=\bfseries}
+\setbeamerfont{normal text}{size=\normalsize}
+\setbeamertemplate{navigation symbols}{}
+\setbeamersize{text margin left=7mm,text margin right=7mm}
+\setbeamertemplate{frametitle}{\vspace{3mm}\insertframetitle\par\vspace{1mm}{\color{teal}\rule{\textwidth}{0.6pt}}}
+\setbeamertemplate{footline}{\hbox{\begin{beamercolorbox}[wd=.86\paperwidth,ht=2.7ex,dp=1.2ex,leftskip=7mm]{footline}\scriptsize FUZZY LOGIC COURSE PROJECT \hspace{2mm} / \hspace{2mm} SAFVAN \"OZT\"URK\end{beamercolorbox}\begin{beamercolorbox}[wd=.14\paperwidth,ht=2.7ex,dp=1.2ex,rightskip=7mm plus1fil]{footline}\hfill\scriptsize\insertframenumber/\inserttotalframenumber\end{beamercolorbox}}}
+\newcommand{\smallnote}[1]{\par\vspace{1.5mm}{\scriptsize\color{muted}#1}\par}
+\newcommand{\takeaway}[1]{\par\vspace{2mm}\begin{beamercolorbox}[sep=2mm,wd=\linewidth]{block body}\color{teal}\bfseries #1\end{beamercolorbox}}
+\setbeamercolor{block body}{bg=light,fg=navy}
+\newcommand{\sect}[1]{{\small\bfseries\color{teal}#1}\par\vspace{1mm}}
+\newcommand{\pill}[2]{\begin{minipage}[t]{.30\linewidth}\color{teal}\Large\bfseries #1\par\color{navy}\small\normalfont #2\end{minipage}}
+\newcommand{\legenditem}[2]{\tikz[baseline=-0.6ex]\node[draw=navy,fill=#1,minimum width=2.0ex,minimum height=2.0ex,rounded corners=.5pt]{};~{\color{#1}\bfseries #2}}
+\newcommand{\src}{Zaidi and Bouazzi (2026)}
+\hypersetup{pdftitle={Fuzzy cluster-head selection in mobile WSNs},pdfauthor={Safvan Ozturk},colorlinks=true,urlcolor=teal}
+\title{Fuzzy cluster-head selection in mobile wireless sensor networks}
+\author{Safvan "OZT"URK}
+\date{December 2026}
+\begin{document}
+\begin{frame}[plain]
+\vspace{2mm}
+{\small\bfseries\color{teal} SAKARYA UNIVERSITY \quad / \quad FUZZY LOGIC COURSE PROJECT}\par
+\vspace{5mm}
+{\LARGE\bfseries Fuzzy cluster-head selection\\ in mobile wireless sensor networks}\par
+\vspace{2mm}
+{\large\color{muted} Independent reimplementation and experimental evaluation}\par
+\vspace{4mm}
+\begin{tikzpicture}[x=1cm,y=1cm]
+\fill[light,rounded corners=3pt] (0,0) rectangle (14.45,1.55);
+\node[anchor=west,align=left,text width=13.8cm,font=\small] at (.3,.78) {\textbf{Source article:} Monji M. Zaidi and Imen R. Bouazzi (2026)\\\emph{An Efficient Fuzzy Logic Controller for Enhancing the Lifetime of Mobile WSNs Through Smart Cluster Head Selection Using Sleeping Time and Mobility Factor}\\\scriptsize International Journal of Distributed Sensor Networks $\cdot$ \href{https://doi.org/10.1155/dsn/9944557}{doi:10.1155/dsn/9944557}};
+\end{tikzpicture}
+\vspace{3mm}
+{\large\bfseries Safvan \"OZT\"URK}\par
+{\small December 2026 }
+\end{frame}
+
+
+\begin{frame}{1. Understanding the project}
+\begin{columns}[T,onlytextwidth]
+\column{.47\textwidth}
+\sect{WHAT IS A WSN?}
+A wireless sensor network consists of small, battery-powered devices that collect and transmit data.
+\par\vspace{2mm}
+\begin{center}
+\begin{tikzpicture}[x=.94cm,y=.69cm,>=Latex]
+\foreach \x/\y/\n in {.3/3.1/1,.3/1.7/2,.3/.4/3,5.7/3.1/4,5.7/1.7/5,5.7/.4/6}{\node[circle,fill=light,draw=slate,minimum size=6mm,font=\scriptsize] (n\n) at (\x,\y) {N\n};}
+\node[circle,fill=teal,text=white,font=\small,minimum size=9mm] (a) at (1.75,1.8) {CH};
+\node[circle,fill=teal,text=white,font=\small,minimum size=9mm] (b) at (4.25,1.8) {CH};
+\node[draw=gold,fill=gold!15,rounded corners,font=\small] (bs) at (3,.35) {BS};
+\foreach \n in {1,2,3}{\draw[->,slate] (n\n)--(a);}
+\foreach \n in {4,5,6}{\draw[->,slate] (n\n)--(b);}
+\draw[->,teal,thick] (a)--(bs);\draw[->,teal,thick] (b)--(bs);
+\end{tikzpicture}
+\end{center}
+\small CH: cluster head; BS: base station. Mobility changes communication distances.
+\column{.49\textwidth}
+\sect{WHAT DID THE AUTHORS PROPOSE?}
+Select suitable cluster heads using three fuzzy criteria:
+\begin{itemize}\setlength\itemsep{1mm}
+\item Residual energy (remaining battery).
+\item Sleeping time (energy-saving behavior).
+\item Mobility factor (movement stability).
+\end{itemize}
+\textbf{Goal:} extend lifetime and reduce energy consumption.\par
+\vspace{2mm}
+\sect{WHAT DID WE IMPLEMENT?}
+A Python-based mobile WSN simulator, three fuzzy controllers, 150 comparative experiments and recorded topology playback.
+\end{columns}
+\smallnote{Source: \src, Abstract and Sections 1--4. Network sketch is illustrative.}
+\end{frame}
+
+\begin{frame}{2. Why cluster-head selection matters}
+\begin{columns}[T,onlytextwidth]
+\column{.48\textwidth}
+\sect{THE PROBLEM}
+\begin{itemize}\setlength\itemsep{2mm}
+\item Limited sensor battery energy.
+\item CHs receive, aggregate and relay readings.
+\item Mobility changes communication distances.
+\end{itemize}
+\sect{THE LEACH BASELINE}
+Probabilistic rotation; no energy or mobility ranking.
+\[T_i(r)=\frac{p}{1-p(r\bmod(1/p))},\quad i\in G\]
+{\scriptsize\color{muted} $G$: eligible nodes; otherwise $T_i=0$.}
+\column{.48\textwidth}
+\begin{tikzpicture}[x=1cm,y=1cm,>=Latex]
+\foreach \x/\y/\n in {.5/3.3/1,.4/1.9/2,.8/.5/3,2.2/3.6/4}{\node[circle,draw=slate,fill=light,minimum size=8mm] (n\n) at (\x,\y) {\scriptsize N\n};}
+\node[circle,fill=teal,text=white,minimum size=13mm] (ch) at (2.8,1.9) {CH};
+\node[draw=navy,rounded corners,minimum width=10mm,minimum height=10mm] (bs) at (5.5,1.9) {BS};
+\foreach \n in {1,2,3,4}{\draw[->,slate,thick] (n\n)--(ch);}
+\draw[->,teal,very thick] (ch)--(bs) node[midway,above,font=\scriptsize]{aggregate};
+\node[align=center,font=\scriptsize,text=muted] at (3.5,.35) {CH: RX + aggregation + TX};
+\end{tikzpicture}
+\end{columns}
+
+\smallnote{Source: \src, Sections 2--3; Heinzelman et al., HICSS 2000.}
+\end{frame}
+
+\begin{frame}{3. Research gap and testable questions}
+\sect{SOURCE ARTICLE'S SYNTHESIS}
+The source combines residual energy, duty-cycle information and mobility in one fuzzy decision system, replacing explicit node centrality with sleeping time.
+\vspace{3mm}
+\begin{columns}[T,onlytextwidth]
+\column{.31\textwidth}\sect{H1 / RANKING} Does fuzzy CH ranking alone improve network lifetime?\par\vspace{1mm}\small LEACH vs. Fuzzy LEACH.
+\column{.32\textwidth}\sect{H2 / SLEEP} Does adding sleep improve survival and reduce energy per delivered reading?\par\vspace{1mm}\small Fuzzy LEACH vs. Fuzzy + Sleep.
+\column{.31\textwidth}\sect{H3 / SERVICE} Can survival gains be achieved without reducing data collection?\par\vspace{1mm}\small Fixed-horizon demand coverage.
+\end{columns}
+\vspace{4mm}
+\takeaway{A longer-lived network is useful only if its sensing service is understood.}
+\smallnote{H1--H3 are this project's independently formulated questions, not verbatim source hypotheses.}
+\end{frame}
+
+\begin{frame}{4. Three-controller architecture}
+\begin{center}
+\begin{tikzpicture}[x=1cm,y=1cm,>=Latex,box/.style={draw=slate,rounded corners=2pt,align=center,minimum height=9mm,font=\small},ctl/.style={box,fill=light,draw=teal,minimum width=3.6cm}]
+\node[box,minimum width=3.3cm] (a) at (1.9,2.5) {Th/WL (\%) + battery};
+\node[box,minimum width=3.3cm] (b) at (1.9,.9) {Speed + planned pause};
+\node[ctl] (s) at (5.8,2.5) {Sleep FLC / 9 rules};
+\node[ctl] (m) at (5.8,.9) {Mobility FLC / 9 rules};
+\node[box,minimum width=3.5cm] (e) at (10.4,4) {Residual energy $e=E/E_0$};
+\node[ctl,minimum height=1.55cm] (ch) at (10.4,1.7) {CH selection FLC\\27 rules};
+\node[box,fill=teal,draw=teal,text=white,minimum width=1.6cm] (z) at (13.4,1.7) {Score $Z$};
+\draw[->,thick] (a)--(s);\draw[->,thick] (b)--(m);
+\draw[->,thick] (s.east)--node[above,font=\scriptsize,pos=.48]{$S\in[0,50]$} (ch.155);
+\draw[->,thick] (m.east)--node[below,font=\scriptsize,pos=.48]{$M\in[0,1]$} (ch.205);
+\draw[->,thick] (e)--(ch);\draw[->,thick] (ch)--(z);
+\end{tikzpicture}
+\end{center}
+\vspace{-1mm}
+\[\alpha_r=\min_j\mu_{rj}(x_j),\quad \mu_{\rm agg}(z)=\max_r\min(\alpha_r,\mu_{B_r}(z)),\quad Z=\frac{\int z\mu_{\rm agg}(z)\,dz}{\int\mu_{\rm agg}(z)\,dz}\]
+\smallnote{Mamdani, MIN/MAX and centroid in all controllers. Source Fig. 7 supports Mamdani; Section 4 also mentions Sugeno. Our sleep rule consequents and CH output vertices are independent specifications. $Z$ is a ranking score, not a calibrated probability.}
+\end{frame}
+
+\begin{frame}{5. From fuzzy rules to a crisp score}
+\begin{columns}[T,onlytextwidth]
+\column{.48\textwidth}
+\sect{WORKED CH EXAMPLE}
+$e=0.5,\; S=37.5,\; M=0.5$\par
+\vspace{2mm}
+\begin{tabular}{@{}lcc@{}}\toprule
+Rule & Strength & Output\\\midrule
+R11 & $\min(1,.5,1)=.5$ & High\\
+R14 & $\min(1,.5,1)=.5$ & Medium\\\bottomrule\end{tabular}
+\[Z=\frac{\sum_i A_i c_i}{\sum_i A_i}=\boxed{0.625}\]
+\sect{OTHER HAND-CHECKED OUTPUTS}
+\small Mobility: $(7.5,10)\to 0.805556$\par
+Sleep: $(100,125)\to 29.318182$\par
+\column{.49\textwidth}
+\begin{tikzpicture}[x=5.4cm,y=2.7cm,>=Latex]
+\draw[->,slate] (0,0)--(1.05,0) node[right,font=\scriptsize]{$z$};
+\draw[->,slate] (0,0)--(0,1.08) node[above,font=\scriptsize]{$\mu$};
+\fill[teal!22] (.25,0)--(.375,.5)--(.875,.5)--(1,0)--cycle;
+\draw[slate,dashed] (.25,0)--(.5,1)--(.75,0) ( .5,0)--(.75,1)--(1,0);
+\draw[teal,very thick] (.25,0)--(.375,.5)--(.875,.5)--(1,0);
+\draw[gold,thick,dashed] (.625,0)--(.625,.74) node[above,font=\scriptsize]{$Z=.625$};
+\foreach \x in {0,.25,.5,.75,1}{\draw (\x,0)--(\x,-.02) node[below,font=\scriptsize]{\x};}
+\foreach \y in {.5,1}{\draw (0,\y)--(-.02,\y) node[left,font=\scriptsize]{\y};}
+\node[font=\scriptsize,align=center,text=muted] at (.54,-.25) {Clipped Medium and High sets; MAX union};
+\end{tikzpicture}
+\end{columns}
+
+\smallnote{Rule IDs follow source Table 3. Output membership geometry is our design. Live demo: memberships, active rules, centroid. Full calculation: report Section 5.}
+\end{frame}
+
+\begin{frame}{6. Simulation and matched experiments}
+\begin{columns}[T,onlytextwidth]
+\column{.48\textwidth}
+\sect{COMMON MODEL}
+\begin{tabular}{@{}ll@{}}\toprule
+Nodes / energy & 100 / 1 J each\\
+Area / sink & $100\times100$ m / (50,50)\\
+Packet & 4,000 bits\\
+Mobility & Random Waypoint\\
+Election / horizon & $p=.05$ / 5,000 rounds\\\bottomrule\end{tabular}
+\vspace{2mm}
+\[E_{TX}=k(E_{elec}+\varepsilon d^n),\quad n=2\text{ or }4\]
+\small $d_0=87.71$ m; RX and aggregation also charged.
+\column{.50\textwidth}
+\sect{THREE METHODS}
+\begin{tabular}{@{}lcc@{}}\toprule
+Mode & Fuzzy rank & Sleep applied\\\midrule
+LEACH & No & No\\
+Fuzzy LEACH & Yes & No\\
+Fuzzy + Sleep & Yes & Yes\\\bottomrule\end{tabular}
+\par\vspace{3mm}
+\pill{50}{matched seeds}\hfill\pill{150}{simulations}\hfill\pill{317}{original tests}
+\vspace{3mm}
+\smallnote{Fuzzy LEACH uses sleep as a score input only; +Sleep applies it. Seeds: 42, 45, $\ldots$, 189.}
+\end{columns}
+\takeaway{Full experiment: 5,000 rounds/run. Web demo: 150 by default, max. 500.}
+\end{frame}
+
+\begin{frame}{7. Results: lifetime versus service}
+\begin{columns}[T,onlytextwidth]
+\column{.56\textwidth}
+\sect{MEAN RESULTS / 50 SEEDS}
+{\small\setlength\tabcolsep{3.5pt}\begin{tabular}{@{}lrrr@{}}\toprule
+Metric & LEACH & Fuzzy & +Sleep\\\midrule
+FND (rounds) & 2057 & 2032 & $>5000$\\
+HND & 2262 & 2260 & $>5000$\\
+LND & 2502 & 2480 & $>5000$\\
+Alive at 5000 & 0 & 0 & 100\\
+Energy used (J) & 100 & 100 & 19.46\\
+Energy/reading (mJ) & .4441 & .4447 & .3982\\\bottomrule\end{tabular}}
+\smallnote{FND/HND/LND: first/half/last node death. All sleep runs are right-censored at 5,000.}
+\column{.41\textwidth}
+\sect{DEMAND COVERAGE (\%)}
+\begin{tikzpicture}[x=.045cm,y=.68cm]
+\foreach \n/\v/\c/\y in {LEACH/45.04/slate/2.6,Fuzzy\ LEACH/44.97/teal/1.4,Fuzzy\ +\ Sleep/9.77/gold/.2}{
+\node[anchor=west,font=\small\bfseries,text=\c] at (0,\y+.62) {\n};
+\fill[light] (0,\y) rectangle (100,\y+.34);
+\draw[navy!40] (0,\y) rectangle (100,\y+.34);
+\fill[\c] (0,\y) rectangle (\v,\y+.34);
+\node[anchor=west,font=\scriptsize\bfseries,text=\c] at (\v+2,\y+.17) {\v};}
+\end{tikzpicture}
+\\[1mm]
+{\scriptsize \legenditem{slate}{LEACH}\enspace \legenditem{teal}{Fuzzy}\enspace \legenditem{gold}{+Sleep}}
+\smallnote{Bars use a 0--100\% scale. Denominator: 100 nodes $\times$ 5,000 rounds. Active delivery in sleep mode: 100\%, not total demand coverage.}
+\end{columns}
+\takeaway{Sleep saves energy, but delivers about 78\% fewer readings than LEACH.}
+\end{frame}
+
+\begin{frame}{8. Energy efficiency: cost per delivered reading}
+\sect{LOWER ENERGY COST PER READING IS BETTER}
+\[c_E=\frac{E_{\mathrm{initial}}-E_{\mathrm{remaining}}}{N_{\mathrm{delivered}}}\quad [\mathrm{J/reading}]\]
+\begin{center}
+{\small\setlength\tabcolsep{6pt}\begin{tabular}{@{}lrrrr@{}}\toprule
+Method & Energy used (J) & Delivered readings & Cost (mJ/reading) & Coverage (\%)\\\midrule
+{\color{slate}\bfseries LEACH} & 100.00 & 225,190 & 0.4441 & 45.04\\
+{\color{teal}\bfseries Fuzzy LEACH} & 100.00 & 224,851 & 0.4447 & 44.97\\
+{\color{gold}\bfseries Fuzzy + Sleep} & 19.46 & 48,868 & 0.3982 & 9.77\\\bottomrule
+\end{tabular}}
+\\[1mm]
+{\scriptsize \legenditem{slate}{LEACH}\qquad \legenditem{teal}{Fuzzy LEACH}\qquad \legenditem{gold}{Fuzzy + Sleep}}
+\end{center}
+\smallnote{50 runs per method; cost is the mean of per-run ratios. Coverage = delivered readings / (100 nodes $\times$ 5,000 rounds).}
+\vspace{1mm}
+\begin{columns}[T,onlytextwidth]
+\column{.48\textwidth}{\Large\bfseries\color{teal}10.32\% lower}\par\small Energy cost/reading, +Sleep vs. LEACH.
+\column{.48\textwidth}{\Large\bfseries\color{gold}78.30\% fewer}\par\small Delivered readings, +Sleep vs. LEACH.
+\end{columns}
+\takeaway{Energy savings alone do not establish better sensing service.}
+\end{frame}
+
+\begin{frame}{9. Statistical evidence from 50 matched seeds}
+\sect{FUZZY LEACH MINUS CLASSICAL LEACH}
+\begin{tabular}{@{}lrrl@{}}\toprule
+Metric & Mean difference & Holm-adjusted $p$ & Interpretation\\\midrule
+FND & $-24.78$ rounds & .000412 & Earlier first death\\
+HND & $-2.34$ rounds & .09458 & Not significant\\
+LND & $-22.18$ rounds & .09458 & Not significant\\\bottomrule
+\end{tabular}\par
+\vspace{3mm}
+\sect{ADDING SLEEP TO FUZZY LEACH}
+\begin{columns}[T,onlytextwidth]
+\column{.48\textwidth}{\Large\bfseries\color{teal}+2967.56 rounds}\par\small Restricted FND: improved survival.
+\column{.48\textwidth}{\Large\bfseries\color{teal}$-35.20$ pp}\par\small Demand coverage: reduced sensing service.
+\end{columns}
+\smallnote{Paired t-tests with Holm correction. Wilcoxon differs for HND/LND. Sleep contrast: separate exploratory family; both $p<.001$.}
+\takeaway{Fuzzy ranking alone did not improve lifetime. Sleep trades service for survival.}
+\end{frame}
+
+\begin{frame}{10. Published study versus our implementation}
+\begin{columns}[T,onlytextwidth]
+\column{.53\textwidth}
+\sect{METHOD / WHAT WE REIMPLEMENTED}
+{\small\setlength\tabcolsep{3pt}\begin{tabular}{@{}>{\raggedright\arraybackslash}p{1.45cm}>{\raggedright\arraybackslash}p{2.6cm}>{\raggedright\arraybackslash}p{2.8cm}@{}}\toprule
+ & Source article & Our project\\\midrule
+Platform & MATLAB & Python WSN model\\
+Fuzzy inputs & Energy, sleep, mobility & Same criteria\\
+Rules & 27 CH rules & Same CH rules; own sleep rules\\
+Runs & 50 runs/scenario & 50 matched seeds; 3 modes\\
+Evaluation & Lifetime and energy & Lifetime, energy, data coverage\\\bottomrule
+\end{tabular}}
+\column{.44\textwidth}
+\sect{LIFETIME / ROUNDS}
+{\small\setlength\tabcolsep{3pt}\begin{tabular}{@{}lrrr@{}}\toprule
+Method & FND & HND & LND\\\midrule
+Paper: LEACH & $\sim2000$ & $\sim2400$ & $\sim3200$\\
+Paper: proposed & $\sim2520$ & $\sim4200$ & $\sim4500$\\\midrule
+Our LEACH & 2057 & 2262 & 2502\\
+Our Fuzzy LEACH & 2032 & 2260 & 2480\\
+Our Fuzzy + Sleep & $>5000$ & $>5000$ & $>5000$\\\bottomrule\end{tabular}}
+\smallnote{Paper values approximate (Fig. 11 / Sec. 5.3). Our sleep runs censored at 5,000; coverage only 9.77\%.}
+\end{columns}
+\takeaway{Independent reimplementation, not an exact numerical reproduction.}
+\smallnote{Source: \src, Sections 4--5. Sec. 5.2 (fewer than 50 dead at 5,000) is difficult to reconcile with Sec. 5.3 (LND near 4,500).}
+\end{frame}
+
+\begin{frame}{11. Model audit: what can and cannot be claimed}
+\begin{columns}[T,onlytextwidth]
+\column{.48\textwidth}
+\sect{RECONSTRUCTION CHOICES}
+\begin{itemize}\setlength\itemsep{2mm}
+\item Nine sleep rules and CH output triangles specified independently.
+\item Mamdani selected despite source's conflicting Sugeno statement.
+\item Fuzzy ranking with LEACH eligibility; logical battery scale $512e$.
+\item Centroid resolution can affect discrete sleep rounding.
+\end{itemize}
+\column{.48\textwidth}
+\sect{LIMITATIONS}
+\begin{itemize}\setlength\itemsep{2mm}
+\item Ideal links; no MAC/PHY, control, sensing or idle/sleep energy cost.
+\item Sleeping readings are suppressed, not buffered.
+\item No sleep-only LEACH arm: no claim of fuzzy--sleep synergy.
+\item Individual Web of Science record not yet verified.
+\end{itemize}
+\end{columns}
+\takeaway{Interpret results as evidence under explicit simulation assumptions.}
+\end{frame}
+
+\begin{frame}{12. Conclusion and live demonstration}
+\begin{columns}[T,onlytextwidth]
+\column{.47\textwidth}
+\sect{HYPOTHESES}
+\textbf{H1:} Not supported. Fuzzy ranking alone did not improve lifetime.\par\vspace{2mm}
+\textbf{H2:} Supported within the horizon. Sleep improves survival and lowers energy/reading by about 10.5\% vs. Fuzzy LEACH.\par\vspace{2mm}
+\textbf{H3:} Not supported. Demand coverage drops to 9.77\%.
+\column{.49\textwidth}
+\sect{LIVE DEMO / LOCAL WEB APP}
+\begin{enumerate}\setlength\itemsep{2mm}
+\item Mobility example: 7.5 m/s, 10 s.
+\item Sleep and CH hand examples.
+\item Integrated example: $Z=0.5$.
+\item Live topology: replay real nodes, CHs, links and sleep (150 rounds).
+\item Open the 150-run results and graphs.
+\end{enumerate}
+\smallnote{Launch: \texttt{python3 app.py}\\\url{http://127.0.0.1:8000}}
+\end{columns}
+\takeaway{Network survival is not equivalent to sensing service.}
+\smallnote{Code and report: \href{https://github.com/DearSoftvan/fuzzy-wireless-sensor-networks}{GitHub repository}.}
+\end{frame}
+\end{document}

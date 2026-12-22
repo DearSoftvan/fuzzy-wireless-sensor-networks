@@ -78,7 +78,7 @@ def fast_score(energy,sleep,mobility,steps):
     return sampled_centroid('ch',cuts,steps)
 
 
-def choose_fuzzy_heads(nodes, p, r, rng, ratio, steps=100, mobile=True, sleep_values=None):
+def choose_fuzzy_heads(nodes, p, r, rng, ratio, steps=100, mobile=True, sleep_values=None, *, score_trace=None):
     epoch = r // round(1/p)
     eligible = [n for n in nodes if n.alive and n.last_ch_epoch != epoch]
     t = threshold(p,r)
@@ -92,7 +92,10 @@ def choose_fuzzy_heads(nodes, p, r, rng, ratio, steps=100, mobile=True, sleep_va
             e = n.energy / INITIAL_ENERGY
             s = sleep_values[n.id] if sleep_values is not None else sleep_value(e,ratio,steps)
             m = mobility_value(n.speed if mobile else 1., n.pause if mobile else 20., steps)
-            return fast_score(e,s,m,steps)
+            z = fast_score(e,s,m,steps)
+            if score_trace is not None:
+                score_trace[n.id] = (s,m,z)
+            return z
         heads = sorted(eligible, key=lambda n:(-score(n),n.id))[:k]
     for n in heads:
         n.last_ch_epoch = epoch
@@ -100,7 +103,7 @@ def choose_fuzzy_heads(nodes, p, r, rng, ratio, steps=100, mobile=True, sleep_va
 
 
 def simulate(count=100, side=100., rounds=5000, p=.05, seed=42, mobile=True,
-             use_sleep=False, steps=100):
+             use_sleep=False, steps=100, *, observer=None):
     if count < 1 or rounds < 1 or not math.isfinite(side) or side <= 0 or steps < 20:
         raise ValueError('positive nodes, rounds and area; steps >= 20')
     threshold(p,0)
@@ -113,6 +116,8 @@ def simulate(count=100, side=100., rounds=5000, p=.05, seed=42, mobile=True,
     ratio = 100.
     rows = [dict(round=0,alive=count,dead=0,residual_j=count*INITIAL_ENERGY,consumed_j=0.,
                  heads=0,offered=0,bs_packets=0,delivered=0,active=0,sleeping=0,th_wl=100.)]
+    if observer is not None:
+        observer(rows[0], nodes, [], [], [], None, {}, {}, wake if use_sleep else None, ratio)
     for r in range(rounds):
         live = [n for n in nodes if n.alive]
         if not live:
@@ -123,8 +128,12 @@ def simulate(count=100, side=100., rounds=5000, p=.05, seed=42, mobile=True,
         active = [n for n in live if wake[n.id] <= r]
         values = ({n.id:sleep_value(n.energy/INITIAL_ENERGY,ratio,steps) for n in active}
                   if use_sleep else None)
-        heads = choose_fuzzy_heads(active,p,r,election_rng,ratio,steps,mobile,values)
-        attempted,packets,delivered = communicate(active,heads,bs)
+        scores = {} if observer is not None else None
+        events = [] if observer is not None else None
+        before = {n.id: n.energy for n in nodes} if observer is not None else None
+        ratio_in = ratio
+        heads = choose_fuzzy_heads(active,p,r,election_rng,ratio,steps,mobile,values,score_trace=scores)
+        attempted,packets,delivered = communicate(active,heads,bs,events=events)
         if use_sleep:
             for n in active:
                 if n.alive:
@@ -137,6 +146,8 @@ def simulate(count=100, side=100., rounds=5000, p=.05, seed=42, mobile=True,
                          consumed_j=count*INITIAL_ENERGY-residual,heads=len(heads),offered=len(live),
                          bs_packets=packets,delivered=delivered,active=attempted,
                          sleeping=len(live)-attempted,th_wl=ratio))
+        if observer is not None:
+            observer(rows[-1], nodes, [n.id for n in active], heads, events, before, scores, values or {}, wake if use_sleep else None, ratio_in)
     return rows
 
 

@@ -95,7 +95,7 @@ def move(n, side, rng, dt=1.):
             new_waypoint(n, side, rng)
 
 
-def communicate(nodes, heads, bs, bits=PACKET_BITS):
+def communicate(nodes, heads, bs, bits=PACKET_BITS, *, events=None):
     """Return offered readings, BS packets, and source readings delivered.
     Sequential RX then aggregation and TX; no data credited if final TX fails.
     Each live node offers one reading. CH includes its own reading.
@@ -106,7 +106,10 @@ def communicate(nodes, heads, bs, bits=PACKET_BITS):
     packets = readings = 0
     if not heads:
         for n in live:
-            if n.debit(tx_energy(bits, distance((n.x,n.y), bs))):
+            ok = n.debit(tx_energy(bits, distance((n.x,n.y), bs)))
+            if events is not None:
+                events.append((n.id, None, ok))
+            if ok:
                 packets += 1
                 readings += 1
         return offered, packets, readings
@@ -120,17 +123,24 @@ def communicate(nodes, heads, bs, bits=PACKET_BITS):
         for n in members[h.id]:
             if not h.alive:
                 break  # no remaining receiver; no additional TX attempted
-            if n.debit(tx_energy(bits, distance((n.x,n.y),(h.x,h.y)))):
-                if h.debit(rx_energy(bits)):
+            ok = n.debit(tx_energy(bits, distance((n.x,n.y),(h.x,h.y))))
+            if ok:
+                ok = h.debit(rx_energy(bits))
+                if ok:
                     received += 1
+            if events is not None:
+                events.append((n.id, h.id, ok))
         if h.alive and h.debit(aggregation_energy(bits, received+1)):
-            if h.debit(tx_energy(bits, distance((h.x,h.y),bs))):
+            ok = h.debit(tx_energy(bits, distance((h.x,h.y),bs)))
+            if events is not None:
+                events.append((h.id, None, ok))
+            if ok:
                 packets += 1
                 readings += received+1
     return offered, packets, readings
 
 
-def simulate(count=100, side=100., rounds=5000, p=.05, seed=42, mobile=True):
+def simulate(count=100, side=100., rounds=5000, p=.05, seed=42, mobile=True, *, observer=None):
     if count < 1 or rounds < 1 or not math.isfinite(side) or side <= 0:
         raise ValueError('nodes, rounds, and area side must be positive')
     threshold(p,0)
@@ -143,6 +153,8 @@ def simulate(count=100, side=100., rounds=5000, p=.05, seed=42, mobile=True):
         new_waypoint(n, side, mobility_rng)
     rows = [dict(round=0, alive=count, dead=0, residual_j=float(count), consumed_j=0.,
                  heads=0, offered=0, bs_packets=0, delivered=0)]
+    if observer is not None:
+        observer(rows[0], nodes, [], [], [], None, {}, {}, None, None)
     for r in range(rounds):
         if not any(n.alive for n in nodes):
             break
@@ -152,12 +164,17 @@ def simulate(count=100, side=100., rounds=5000, p=.05, seed=42, mobile=True):
             for n in nodes:
                 move(n, side, mobility_rng)
         heads = choose_heads(nodes, p, r, election_rng)
-        offered, packets, delivered = communicate(nodes, heads, bs)
+        events = [] if observer is not None else None
+        before = {n.id: n.energy for n in nodes} if observer is not None else None
+        active = [n.id for n in nodes if n.alive] if observer is not None else None
+        offered, packets, delivered = communicate(nodes, heads, bs, events=events)
         alive = sum(n.alive for n in nodes)
         residual = math.fsum(n.energy for n in nodes)
         rows.append(dict(round=r+1, alive=alive, dead=count-alive, residual_j=residual,
                          consumed_j=count-residual, heads=len(heads), offered=offered,
                          bs_packets=packets, delivered=delivered))
+        if observer is not None:
+            observer(rows[-1], nodes, active, heads, events, before, {}, {}, None, None)
     return rows
 
 
